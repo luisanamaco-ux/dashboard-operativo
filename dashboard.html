@@ -1,0 +1,2237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Dashboard Operativo</title>
+
+<!-- PWA & Cross-browser -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f46e5">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- iOS / Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="icons/icon-512.png">
+
+<!-- Favicon -->
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+
+<!-- Social / SEO -->
+<meta name="description" content="Dashboard operativo con KPIs de Almacén, Compras y Transporte">
+<meta name="color-scheme" content="light">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f8fa;--surface:#fff;--border:#e8eaed;
+  --text:#1a1a2e;--muted:#6b7280;--accent:#4f46e5;
+  --shadow:0 1px 4px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05);
+  --r:14px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* ─ TOPBAR ─ */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;height:58px;gap:16px;position:sticky;top:0;z-index:200}
+.logo-area{display:flex;align-items:center;gap:10px;cursor:pointer;flex-shrink:0}
+.logo-area img{height:34px;width:auto;border-radius:6px;object-fit:contain}
+.logo-placeholder{width:34px;height:34px;border-radius:8px;background:var(--bg);border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.dash-title{font-size:16px;font-weight:700;letter-spacing:-.3px;color:var(--text);white-space:nowrap}
+.dash-title span{color:var(--accent)}
+.author-chip{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--bg);border:1px solid var(--border);font-size:12px;color:var(--muted);cursor:pointer;transition:all .15s}
+.author-chip:hover{border-color:#c5c8d0;background:#fff}
+.author-chip strong{color:var(--text)}
+.tabs{display:flex;gap:3px;flex:1;justify-content:center}
+.tab-btn{padding:6px 16px;border-radius:8px;border:none;background:transparent;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;transition:all .15s;white-space:nowrap}
+.tab-btn.active{background:var(--accent);color:#fff}
+.tab-btn:hover:not(.active){background:var(--bg);color:var(--text)}
+.top-actions{display:flex;gap:6px;flex-shrink:0}
+
+/* ─ BUTTONS ─ */
+.btn{padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;color:var(--text);display:inline-flex;align-items:center;gap:5px;font-family:inherit}
+.btn:hover{background:var(--bg);border-color:#c5c8d0}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.primary:hover{background:#4338ca;border-color:#4338ca}
+.btn.danger{background:#fff0f0;color:#dc2626;border-color:#fca5a5}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn.icon{padding:6px 8px}
+
+/* ─ SECTIONS ─ */
+.section{display:none;padding:24px 28px}
+.section.active{display:block}
+.section-header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.sec-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
+.section-header h2{font-size:19px;font-weight:700}
+.section-header p{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* ─ KPI GRID ─ */
+.kpi-grid{display:flex;flex-wrap:wrap;gap:14px;min-height:80px}
+.empty-state{width:100%;padding:40px;text-align:center;color:var(--muted);border:2px dashed var(--border);border-radius:var(--r);font-size:14px}
+.empty-state .ei{font-size:32px;margin-bottom:10px}
+
+/* ─ KPI CARD ─ */
+.kpi-card{background:var(--surface);border-radius:var(--r);border:1px solid var(--border);box-shadow:var(--shadow);padding:18px 18px 16px;position:relative;transition:box-shadow .2s;cursor:grab}
+.kpi-card:active{cursor:grabbing}
+.kpi-card:hover{box-shadow:0 4px 20px rgba(0,0,0,.10)}
+.kpi-card.dragging{opacity:.45;cursor:grabbing}
+.kpi-card.drag-over{outline:2px dashed var(--accent);outline-offset:2px}
+.kpi-card.size-sm{width:200px}
+.kpi-card.size-md{width:264px}
+.kpi-card.size-lg{width:340px}
+.kpi-card.size-xl{width:100%}
+
+/* Card toolbar */
+.card-toolbar{position:absolute;top:8px;right:8px;display:flex;gap:3px;opacity:0;transition:opacity .15s;z-index:5}
+.kpi-card:hover .card-toolbar{opacity:1}
+/* Always show toolbar on touch devices (no hover) */
+@media(hover:none){.card-toolbar{opacity:1!important}}
+.ctool{width:24px;height:24px;border-radius:6px;border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;transition:all .1s}
+.ctool:hover{background:var(--bg)}
+
+/* Card label */
+.card-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;outline:none;padding-right:60px;min-height:16px}
+.card-label[contenteditable=true]:focus{color:var(--accent);background:#f0f4ff;border-radius:3px;padding:1px 4px;margin-left:-4px}
+
+/* ─ DISPLAY: NUMBER ─ */
+.num-value{font-size:38px;font-weight:800;line-height:1;letter-spacing:-1.5px}
+.num-unit{font-size:12px;color:var(--muted);margin-top:3px}
+.prev-row{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;color:#b0b5bf}
+.prev-row .arr{font-weight:700}
+.arr-up{color:#10b981}.arr-dn{color:#ef4444}
+
+/* ─ DISPLAY: BAR ─ */
+.bar-big{font-size:26px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.bar-unit{font-size:13px;color:var(--muted);font-weight:400}
+.bar-track{background:#f0f0f5;border-radius:6px;height:9px;margin:10px 0 5px;overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:6px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.bar-ghost{position:absolute;top:0;left:0;height:100%;border-radius:6px;opacity:.25}
+.bar-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+
+/* ─ DISPLAY: CIRCLE (PIE/DONUT) ─ */
+.circle-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pie-svg{overflow:visible}
+.pie-legend{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center}
+.leg-item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+/* ─ DISPLAY: RANKING ─ */
+.rank-list{list-style:none}
+.rank-item{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid var(--border);font-size:13px}
+.rank-item:last-child{border-bottom:none}
+.rank-badge{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0}
+.rank-name{flex:1;font-weight:500}
+.rank-val{font-weight:700}
+/* Bars-H */
+.bh-item{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px}
+.bh-label{width:80px;text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-track{flex:1;background:#f0f0f5;border-radius:4px;height:16px;overflow:hidden}
+.bh-fill{height:100%;border-radius:4px;display:flex;align-items:center;justify-content:flex-end;padding-right:5px;font-size:10px;font-weight:700;color:#fff;min-width:20px;transition:width .5s}
+/* Bars-V */
+.bv-wrap{display:flex;align-items:flex-end;gap:6px;height:100px;margin-top:6px}
+.bv-col{display:flex;flex-direction:column;align-items:center;flex:1;gap:3px}
+.bv-bar{width:100%;border-radius:5px 5px 0 0;transition:height .5s;min-height:4px}
+.bv-lbl{font-size:9px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40px}
+.bv-val{font-size:10px;font-weight:700;color:var(--muted)}
+
+/* ─ DISPLAY: BUTTON/STATUS ─ */
+.status-pill{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:50px;font-size:13px;font-weight:600;margin-top:4px}
+.sdot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.8}
+
+/* ─ DISPLAY: TREND ─ */
+.trend-main{font-size:26px;font-weight:800;letter-spacing:-1px}
+.trend-svg{margin-top:4px;overflow:visible}
+
+/* ─ DISPLAY: GAUGE ─ */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center}
+.gauge-svg{overflow:visible}
+
+/* ─ MODAL OVERLAY ─ */
+/* inset fallback for Safari <14.1 */
+.overlay{position:fixed;top:0;left:0;right:0;bottom:0;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border-radius:18px;width:460px;max-width:96vw;max-height:90vh;overflow-y:auto;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.16);transform:translateY(10px);transition:transform .2s}
+.overlay.open .modal{transform:translateY(0)}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:18px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+
+/* ─ FORM ─ */
+.fg{margin-bottom:13px}
+.fg label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.fg input,.fg select,.fg textarea{width:100%;padding:8px 11px;border:1px solid var(--border);border-radius:9px;font-size:13px;color:var(--text);background:var(--bg);outline:none;transition:border-color .15s;font-family:inherit}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--accent);background:#fff}
+.fg textarea{resize:vertical;min-height:60px}
+.frow{display:flex;gap:10px}
+.frow .fg{flex:1}
+.fcheck{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text);cursor:pointer;margin-top:4px}
+.fcheck input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+
+/* Type selector */
+.type-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:2px}
+.type-opt{border:2px solid var(--border);border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;transition:all .15s;font-size:11px;font-weight:500;color:var(--muted)}
+.type-opt .ti{font-size:20px;display:block;margin-bottom:3px}
+.type-opt:hover{border-color:#c7c9f5;background:#f5f5ff;color:var(--text)}
+.type-opt.sel{border-color:var(--accent);background:#eef2ff;color:var(--accent)}
+
+/* Size selector */
+.size-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.size-opt{border:2px solid var(--border);border-radius:8px;padding:5px;text-align:center;cursor:pointer;transition:all .15s;font-size:11px;font-weight:600;color:var(--muted)}
+.size-opt:hover{border-color:#c7c9f5;background:#f5f5ff}
+.size-opt.sel{border-color:var(--accent);background:#eef2ff;color:var(--accent)}
+
+/* Color row */
+.color-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.cswatch{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:transform .1s;flex-shrink:0}
+.cswatch:hover{transform:scale(1.15)}
+.cswatch.sel{border-color:#1a1a2e}
+.ccustom{width:26px;height:26px;border-radius:50%;border:2px dashed var(--border);cursor:pointer;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.ccustom input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer;padding:0;border:none}
+
+/* Circle items editor */
+.ci-row{display:flex;gap:7px;align-items:center;margin-bottom:6px}
+.ci-color{width:26px;height:26px;border-radius:50%;border:none;cursor:pointer;flex-shrink:0;overflow:hidden;position:relative}
+.ci-color input{position:absolute;opacity:0;width:140%;height:140%;left:-20%;top:-20%;cursor:pointer}
+.ci-row input[type=text]{flex:1}
+.ci-row input[type=number]{width:70px;flex-shrink:0}
+.ci-del{background:none;border:none;cursor:pointer;font-size:15px;color:var(--muted);padding:0 2px;flex-shrink:0;line-height:1}
+.ci-del:hover{color:#dc2626}
+
+/* Toggle row (pie/donut + rank display) */
+.toggle-row{display:flex;gap:6px;margin-bottom:10px}
+.tog-opt{flex:1;padding:6px;border-radius:8px;border:2px solid var(--border);font-size:12px;font-weight:600;text-align:center;cursor:pointer;transition:all .15s;color:var(--muted)}
+.tog-opt:hover{border-color:#c7c9f5;background:#f5f5ff}
+.tog-opt.sel{border-color:var(--accent);background:#eef2ff;color:var(--accent)}
+
+/* Rank editor rows */
+.re-row{display:flex;gap:7px;align-items:center;margin-bottom:6px}
+.re-num{font-size:11px;font-weight:700;color:var(--muted);width:18px;text-align:center;flex-shrink:0}
+
+/* ─ AUTHOR MODAL ─ */
+.logo-upload-area{border:2px dashed var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer;transition:all .15s;margin-bottom:8px}
+.logo-upload-area:hover{border-color:var(--accent);background:#f5f5ff}
+.logo-upload-area img{max-height:60px;max-width:100%;margin-bottom:8px}
+
+/* ─ PREVIEW MODAL ─ */
+/* ─ PREVIEW OVERLAY ─ */
+.preview-overlay{position:fixed;top:0;left:0;right:0;bottom:0;inset:0;background:#d1d5db;z-index:600;display:none;flex-direction:column}
+.preview-overlay.open{display:flex}
+.preview-topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap}
+.preview-topbar h2{font-size:15px;font-weight:700}
+.preview-topbar .hint{font-size:11px;color:var(--muted)}
+.preview-canvas-wrap{flex:1;overflow:auto;padding:28px;display:flex;flex-direction:column;align-items:center;gap:20px}
+
+/* Page wraps */
+.pv-page-wrap{background:#fff;width:1086px;flex-shrink:0;border-radius:6px;box-shadow:0 2px 20px rgba(0,0,0,.13);padding:28px 32px 16px;position:relative}
+.pv-page-header{display:flex;align-items:center;gap:16px;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid var(--border)}
+.pv-page-header-logo{max-height:44px;max-width:130px;object-fit:contain;border-radius:4px}
+.pv-header-info{flex:1}
+.pv-header-info h1{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.3px}
+.pv-header-info p{font-size:11px;color:var(--muted);margin-top:2px}
+.pv-author-block{text-align:right;font-size:11px;color:var(--muted);line-height:1.7}
+.pv-author-block strong{color:var(--text)}
+.pv-page-mini-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.pv-page-mini-header span{font-size:11px;color:var(--muted);font-weight:600}
+.pv-page-label{position:absolute;bottom:6px;right:14px;font-size:10px;color:var(--muted);font-weight:500}
+
+/* Free-form canvas inside each page */
+.pv-canvas{position:relative;min-height:600px}
+
+/* Draggable cards */
+.pv-card{position:absolute;-webkit-user-select:none;-moz-user-select:none;user-select:none;z-index:1;min-width:160px}
+/* touch-action: none prevents scroll from fighting drag on touch devices */
+.pv-card:hover{z-index:20}
+.pv-drag-handle{
+  background:#f8f8fb;border:1px solid var(--border);border-bottom:none;
+  border-radius:8px 8px 0 0;padding:4px 8px 4px 7px;
+  font-size:10px;font-weight:600;color:var(--muted);
+  cursor:move;display:flex;align-items:center;gap:4px;min-height:22px;
+  touch-action:none;
+}
+.pv-drag-handle:hover{background:#eef2ff;color:var(--accent)}
+.pv-drag-handle .grip{color:#d1d5db;font-size:12px;flex-shrink:0}
+.pv-drag-handle .pv-pg-btns{margin-left:auto;display:flex;gap:2px;flex-shrink:0}
+.pv-pg-btn{background:none;border:1px solid var(--border);border-radius:3px;padding:0 4px;font-size:9px;cursor:pointer;color:var(--muted);line-height:16px}
+.pv-pg-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pv-card .kpi-card{border-radius:0 0 var(--r) var(--r);margin:0;width:100%;cursor:default;border-top:none}
+/* HIDE redundant title inside preview cards — drag handle shows the name */
+.pv-canvas .kpi-card .card-label{display:none!important}
+.pv-resize{position:absolute;bottom:5px;right:5px;width:22px;height:22px;cursor:se-resize;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#d1d5db;font-size:10px;background:var(--surface);border:1px solid var(--border);transition:all .1s;touch-action:none}
+.pv-resize:hover{color:var(--accent);border-color:var(--accent);background:#eef2ff}
+
+/* Text box modal must sit above the preview overlay (z-index 600) */
+#txtbox-overlay{ z-index:700 }
+
+/* ─ TEXT BOXES IN PREVIEW ─ */
+.pv-txt-body{background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:0 0 var(--r) var(--r);padding:12px 14px 14px;min-height:36px;outline:none;cursor:text;word-break:break-word;line-height:1.45;white-space:pre-wrap}
+.pv-txt-body:focus{background:#fafafe;border-color:var(--accent)}
+.pv-txt-card .pv-drag-handle{background:#f0f4ff;border-color:#c7d2fe}
+.pv-txt-card .pv-drag-handle:hover{background:#dde6ff}
+/* Text box modal styles */
+.tbtype-row{display:flex;gap:6px;margin-bottom:2px}
+.tbtype-opt{flex:1;padding:8px 4px;border-radius:9px;border:2px solid var(--border);text-align:center;cursor:pointer;transition:all .15s;color:var(--muted);font-weight:600}
+.tbtype-opt:hover{border-color:#c7c9f5;background:#f5f5ff}
+.tbtype-opt.sel{border-color:var(--accent);background:#eef2ff;color:var(--accent)}
+.font-opts{display:flex;gap:6px;flex-wrap:wrap}
+.font-opt{padding:5px 11px;border-radius:7px;border:2px solid var(--border);font-size:13px;cursor:pointer;transition:all .15s;color:var(--muted)}
+.font-opt:hover{border-color:#c7c9f5;background:#f5f5ff}
+.font-opt.sel{border-color:var(--accent);background:#eef2ff;color:var(--accent)}
+
+/* Print: handled by new-window approach (no @media print rules needed here) */
+
+/* ─ DIVIDER ─ */
+.divider{height:1px;background:var(--border);margin:6px 0}
+
+/* ─ FORMULA UI ─ */
+.vmode-toggle{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px}
+.vmode-btn{flex:1;padding:7px 4px;border:none;background:var(--bg);font-size:12px;font-weight:600;cursor:pointer;color:var(--muted);transition:all .15s;font-family:inherit}
+.vmode-btn.active{background:var(--accent);color:#fff}
+.vmode-btn:hover:not(.active){background:#eef2ff;color:var(--accent)}
+.fmla-input-wrap{position:relative}
+.fmla-preview{margin-top:5px;padding:6px 11px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:7px;font-size:13px;font-weight:700;color:#15803d;min-height:30px;letter-spacing:-.3px}
+.fmla-preview.err{background:#fef2f2;border-color:#fca5a5;color:#dc2626;font-weight:500}
+.fmla-preview.empty{background:var(--bg);border-color:var(--border);color:var(--muted);font-weight:400;font-size:12px}
+.kpi-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.kpi-chip{padding:3px 9px;border-radius:20px;background:#eef2ff;border:1px solid #c7d2fe;font-size:11px;color:var(--accent);cursor:pointer;font-weight:500;transition:all .1s;font-family:'SF Mono',monospace}
+.kpi-chip:hover{background:#e0e7ff;border-color:var(--accent);transform:scale(1.04)}
+.chips-label{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;display:block}
+.fmla-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:4px;background:#eef2ff;border:1px solid #c7d2fe;font-size:11px;color:var(--accent);font-family:'SF Mono',monospace;margin-left:5px}
+
+/* ─ PWA INSTALL BANNER ─ */
+#pwa-install{position:fixed;bottom:16px;right:16px;z-index:800;display:none;align-items:center;gap:10px;
+  background:var(--accent);color:#fff;border:none;border-radius:50px;padding:10px 18px 10px 14px;
+  font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 20px rgba(79,70,229,.4);
+  font-family:inherit;transition:transform .15s,box-shadow .15s}
+#pwa-install:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(79,70,229,.5)}
+#pwa-install.show{display:flex}
+
+/* ─ RESPONSIVE / MOBILE ─ */
+@media(max-width:768px){
+  .topbar{padding:0 14px;gap:8px;flex-wrap:wrap;height:auto;min-height:58px;padding-top:6px;padding-bottom:6px}
+  .tabs{order:3;width:100%;justify-content:flex-start;overflow-x:auto;padding-bottom:4px;gap:4px}
+  .tab-btn{font-size:12px;padding:5px 11px;white-space:nowrap}
+  .top-actions{gap:4px}
+  .top-actions .btn span.label{display:none}
+  .author-chip{display:none}
+  .section{padding:16px 14px}
+  .kpi-card.size-sm,.kpi-card.size-md{width:calc(50% - 7px)}
+  .kpi-card.size-lg{width:100%}
+  .kpi-grid{gap:10px}
+  .modal{padding:18px;max-height:95vh}
+  .type-grid{grid-template-columns:repeat(3,1fr)}
+  /* Preview on mobile: scrollable */
+  .pv-page-wrap{width:95vw;overflow-x:auto}
+}
+@media(max-width:480px){
+  .kpi-card.size-sm,.kpi-card.size-md,.kpi-card.size-lg{width:100%}
+  .dash-title{font-size:14px}
+}
+
+/* Safe area for notch devices (iOS) */
+@supports(padding-top: env(safe-area-inset-top)){
+  .topbar{padding-left: max(28px, env(safe-area-inset-left));padding-right: max(28px, env(safe-area-inset-right))}
+}
+
+/* Scrollbar — webkit */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#9ca3af}
+/* Scrollbar — Firefox */
+*{scrollbar-width:thin;scrollbar-color:#d1d5db transparent}
+</style>
+</head>
+<body>
+
+<!-- ── TOPBAR ── -->
+<div class="topbar">
+  <div class="logo-area" onclick="openAuthorModal()" title="Click para configurar logo y autor">
+    <div class="logo-placeholder" id="logo-placeholder">🏢</div>
+    <img id="logo-img" style="display:none" alt="Logo">
+  </div>
+  <div class="dash-title">Dashboard <span>Operativo</span></div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('almacen',this)">📦 Almacén</button>
+    <button class="tab-btn" onclick="switchTab('compras',this)">🛒 Compras</button>
+    <button class="tab-btn" onclick="switchTab('transporte',this)">🚚 Transporte</button>
+  </div>
+  <div class="author-chip" onclick="openAuthorModal()" id="author-chip">
+    <span>⚙️</span> <span id="author-name-chip">Configurar autor</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn" onclick="openPreview()">👁 Vista previa / PDF</button>
+    <button class="btn" onclick="exportJSON()">⬇ Exportar</button>
+    <button class="btn" onclick="document.getElementById('imp').click()">⬆ Importar</button>
+    <button class="btn danger" onclick="clearAll()" title="Borrar todo el dashboard">🗑 Limpiar todo</button>
+  </div>
+</div>
+
+<!-- ── SECTIONS ── -->
+<div id="sec-almacen" class="section active">
+  <div class="section-header">
+    <div class="sec-icon" style="background:#eef2ff">📦</div>
+    <div><h2>Almacén</h2><p>Control de stock, ocupación e inventario</p></div>
+    <button class="btn primary" style="margin-left:auto" onclick="openKPIModal('almacen')">+ Agregar KPI</button>
+  </div>
+  <div class="kpi-grid" id="grid-almacen"></div>
+</div>
+
+<div id="sec-compras" class="section">
+  <div class="section-header">
+    <div class="sec-icon" style="background:#ecfdf5">🛒</div>
+    <div><h2>Compras</h2><p>Órdenes, gasto y gestión de proveedores</p></div>
+    <button class="btn primary" style="margin-left:auto" onclick="openKPIModal('compras')">+ Agregar KPI</button>
+  </div>
+  <div class="kpi-grid" id="grid-compras"></div>
+</div>
+
+<div id="sec-transporte" class="section">
+  <div class="section-header">
+    <div class="sec-icon" style="background:#fffbeb">🚚</div>
+    <div><h2>Transporte</h2><p>Entregas, rutas y costos logísticos</p></div>
+    <button class="btn primary" style="margin-left:auto" onclick="openKPIModal('transporte')">+ Agregar KPI</button>
+  </div>
+  <div class="kpi-grid" id="grid-transporte"></div>
+</div>
+
+<!-- ── KPI MODAL ── -->
+<div class="overlay" id="kpi-overlay">
+<div class="modal" id="kpi-modal">
+  <h3 id="modal-title">Nuevo KPI</h3>
+
+  <div class="fg">
+    <label>Nombre del KPI</label>
+    <input id="kn" type="text" placeholder="Ej: Stock Total, Eficiencia de rutas...">
+  </div>
+
+  <div class="fg">
+    <label>Tipo de visualización</label>
+    <div class="type-grid">
+      <div class="type-opt sel" data-t="number" onclick="selType(this)"><span class="ti">🔢</span>Número</div>
+      <div class="type-opt" data-t="bar" onclick="selType(this)"><span class="ti">📊</span>Barra</div>
+      <div class="type-opt" data-t="circle" onclick="selType(this)"><span class="ti">🥧</span>Círculo</div>
+      <div class="type-opt" data-t="ranking" onclick="selType(this)"><span class="ti">🏆</span>Ranking</div>
+      <div class="type-opt" data-t="button" onclick="selType(this)"><span class="ti">🟢</span>Estado</div>
+      <div class="type-opt" data-t="trend" onclick="selType(this)"><span class="ti">📈</span>Tendencia</div>
+      <div class="type-opt" data-t="gauge" onclick="selType(this)"><span class="ti">⛽</span>Gauge</div>
+    </div>
+  </div>
+
+  <!-- NUMBER fields -->
+  <div id="f-number">
+    <div class="vmode-toggle">
+      <button class="vmode-btn active" data-mode="manual" onclick="setValMode('n',this)">✏️ Manual</button>
+      <button class="vmode-btn" data-mode="formula" onclick="setValMode('n',this)">ƒ Fórmula</button>
+    </div>
+    <div id="n-manual">
+      <div class="fg"><label>Valor actual</label><input id="nv" type="text" placeholder="0"></div>
+    </div>
+    <div id="n-formula" style="display:none">
+      <div class="fg">
+        <label>Expresión <span style="font-size:10px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--accent)">— usa [Nombre KPI] para referenciar valores</span></label>
+        <input id="nfmla" type="text" placeholder="[Stock A] + [Stock B] * 1.1" oninput="previewFmla(this,'nfprev')">
+        <div id="nfprev" class="fmla-preview empty">Ingresa una expresión...</div>
+      </div>
+      <div class="fg"><span class="chips-label">KPIs disponibles — clic para insertar</span><div class="kpi-chips" id="chips-n"></div></div>
+    </div>
+    <div class="fg"><label>Unidad</label><input id="nu" type="text" placeholder="unid, $, %..."></div>
+    <div class="frow">
+      <div class="fg"><label>Valor anterior (opcional)</label><input id="npv" type="text" placeholder="Período previo"></div>
+      <div class="fg" style="display:flex;align-items:flex-end;padding-bottom:2px">
+        <label class="fcheck"><input type="checkbox" id="nsp"> Mostrar comparación</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAR fields -->
+  <div id="f-bar" style="display:none">
+    <div class="vmode-toggle">
+      <button class="vmode-btn active" data-mode="manual" onclick="setValMode('b',this)">✏️ Manual</button>
+      <button class="vmode-btn" data-mode="formula" onclick="setValMode('b',this)">ƒ Fórmula</button>
+    </div>
+    <div id="b-manual">
+      <div class="fg"><label>Valor actual</label><input id="bv" type="number" placeholder="0"></div>
+    </div>
+    <div id="b-formula" style="display:none">
+      <div class="fg">
+        <label>Expresión <span style="font-size:10px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--accent)">— usa [Nombre KPI] para referenciar valores</span></label>
+        <input id="bfmla" type="text" placeholder="[Entregas OK] / [Total Entregas] * 100" oninput="previewFmla(this,'bfprev')">
+        <div id="bfprev" class="fmla-preview empty">Ingresa una expresión...</div>
+      </div>
+      <div class="fg"><span class="chips-label">KPIs disponibles — clic para insertar</span><div class="kpi-chips" id="chips-b"></div></div>
+    </div>
+    <div class="frow">
+      <div class="fg"><label>Máximo</label><input id="bmax" type="number" placeholder="100"></div>
+      <div class="fg"><label>Unidad</label><input id="bu" type="text" placeholder="%"></div>
+    </div>
+    <div class="frow">
+      <div class="fg"><label>Valor anterior (opcional)</label><input id="bpv" type="number" placeholder="0"></div>
+      <div class="fg" style="display:flex;align-items:flex-end;padding-bottom:2px">
+        <label class="fcheck"><input type="checkbox" id="bsp"> Mostrar comparación</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- CIRCLE fields -->
+  <div id="f-circle" style="display:none">
+    <div class="fg" style="margin-bottom:8px">
+      <label>Estilo</label>
+      <div class="toggle-row">
+        <div class="tog-opt sel" data-cs="donut" onclick="selCircleStyle(this)">⭕ Aro (Donut)</div>
+        <div class="tog-opt" data-cs="pie" onclick="selCircleStyle(this)">🥧 Relleno (Pie)</div>
+      </div>
+    </div>
+    <div class="fg">
+      <label>Segmentos <span style="font-weight:400;text-transform:none;letter-spacing:0">(nombre + valor + color)</span></label>
+      <div id="ci-rows"></div>
+      <button class="btn sm" style="margin-top:6px" onclick="addCiRow()">+ Segmento</button>
+    </div>
+    <label class="fcheck"><input type="checkbox" id="cleg" checked> Mostrar leyenda</label>
+  </div>
+
+  <!-- RANKING fields -->
+  <div id="f-ranking" style="display:none">
+    <div class="fg" style="margin-bottom:8px">
+      <label>Presentación</label>
+      <div class="toggle-row" id="rank-display-toggle">
+        <div class="tog-opt sel" data-rd="list" onclick="selRankDisplay(this)">≡ Lista</div>
+        <div class="tog-opt" data-rd="bars-h" onclick="selRankDisplay(this)">━ Barras H</div>
+        <div class="tog-opt" data-rd="bars-v" onclick="selRankDisplay(this)">▮ Barras V</div>
+      </div>
+    </div>
+    <div class="fg">
+      <label>Ítems</label>
+      <div id="re-rows"></div>
+      <button class="btn sm" style="margin-top:6px" onclick="addReRow()">+ Ítem</button>
+    </div>
+    <label class="fcheck"><input type="checkbox" id="rleg" checked> Mostrar leyenda</label>
+  </div>
+
+  <!-- BUTTON/STATUS fields -->
+  <div id="f-button" style="display:none">
+    <div class="frow">
+      <div class="fg"><label>Etiqueta</label><input id="stl" type="text" placeholder="Activo, En línea..."></div>
+      <div class="fg">
+        <label>Estado</label>
+        <select id="sts">
+          <option value="ok">✅ OK / Activo</option>
+          <option value="warn">⚠️ Advertencia</option>
+          <option value="error">❌ Error / Inactivo</option>
+          <option value="info">ℹ️ Informativo</option>
+          <option value="custom">🎨 Color personalizado</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- TREND fields -->
+  <div id="f-trend" style="display:none">
+    <div class="fg"><label>Valores separados por coma (cronológico)</label><input id="tv" type="text" placeholder="10, 25, 18, 40, 35, 55"></div>
+    <div class="fg"><label>Unidad</label><input id="tu" type="text" placeholder="%"></div>
+  </div>
+
+  <!-- GAUGE fields -->
+  <div id="f-gauge" style="display:none">
+    <div class="vmode-toggle">
+      <button class="vmode-btn active" data-mode="manual" onclick="setValMode('g',this)">✏️ Manual</button>
+      <button class="vmode-btn" data-mode="formula" onclick="setValMode('g',this)">ƒ Fórmula</button>
+    </div>
+    <div id="g-manual">
+      <div class="fg"><label>Valor actual</label><input id="gv" type="number" placeholder="0"></div>
+    </div>
+    <div id="g-formula" style="display:none">
+      <div class="fg">
+        <label>Expresión <span style="font-size:10px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--accent)">— usa [Nombre KPI] para referenciar valores</span></label>
+        <input id="gfmla" type="text" placeholder="[Costo Real] / [Presupuesto] * 100" oninput="previewFmla(this,'gfprev')">
+        <div id="gfprev" class="fmla-preview empty">Ingresa una expresión...</div>
+      </div>
+      <div class="fg"><span class="chips-label">KPIs disponibles — clic para insertar</span><div class="kpi-chips" id="chips-g"></div></div>
+    </div>
+    <div class="frow">
+      <div class="fg"><label>Mínimo</label><input id="gmin" type="number" placeholder="0"></div>
+      <div class="fg"><label>Máximo</label><input id="gmax" type="number" placeholder="100"></div>
+      <div class="fg"><label>Unidad</label><input id="gu" type="text" placeholder="%"></div>
+    </div>
+    <div class="frow">
+      <div class="fg"><label>Valor anterior (opcional)</label><input id="gpv" type="number" placeholder=""></div>
+      <div class="fg" style="display:flex;align-items:flex-end;padding-bottom:2px">
+        <label class="fcheck"><input type="checkbox" id="gsp"> Mostrar</label>
+      </div>
+    </div>
+    <label class="fcheck"><input type="checkbox" id="gzones"> Zonas de color (verde/amarillo/rojo)</label>
+  </div>
+
+  <!-- COLOR -->
+  <div class="fg" id="fg-color">
+    <label>Color principal</label>
+    <div class="color-row" id="color-row">
+      <div class="cswatch sel" style="background:#6366f1" data-c="#6366f1" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#10b981" data-c="#10b981" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#f59e0b" data-c="#f59e0b" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#ef4444" data-c="#ef4444" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#3b82f6" data-c="#3b82f6" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#ec4899" data-c="#ec4899" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#8b5cf6" data-c="#8b5cf6" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#14b8a6" data-c="#14b8a6" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#f97316" data-c="#f97316" onclick="selColor(this)"></div>
+      <div class="cswatch" style="background:#0ea5e9" data-c="#0ea5e9" onclick="selColor(this)"></div>
+      <div class="ccustom" title="Color personalizado">+<input type="color" id="cc" oninput="applyCC(this.value)"></div>
+    </div>
+  </div>
+
+  <!-- SIZE -->
+  <div class="fg">
+    <label>Tamaño de tarjeta</label>
+    <div class="size-grid">
+      <div class="size-opt sel" data-sz="size-sm" onclick="selSize(this)">Pequeño</div>
+      <div class="size-opt" data-sz="size-md" onclick="selSize(this)">Mediano</div>
+      <div class="size-opt" data-sz="size-lg" onclick="selSize(this)">Grande</div>
+      <div class="size-opt" data-sz="size-xl" onclick="selSize(this)">Ancho total</div>
+    </div>
+  </div>
+
+  <div class="modal-actions">
+    <button class="btn" onclick="closeKPIModal()">Cancelar</button>
+    <button class="btn primary" onclick="saveKPI()">Guardar</button>
+  </div>
+</div>
+</div>
+
+<!-- ── AUTHOR MODAL ── -->
+<div class="overlay" id="auth-overlay">
+<div class="modal">
+  <h3>⚙️ Logo y datos del autor</h3>
+  <div class="fg">
+    <label>Logo (click para subir imagen)</label>
+    <div class="logo-upload-area" onclick="document.getElementById('logo-inp').click()" id="logo-area">
+      <img id="logo-preview" style="display:none" alt="Logo">
+      <div id="logo-hint">📁 Haz clic para subir un logo (PNG, JPG, SVG)</div>
+    </div>
+    <input type="file" id="logo-inp" accept="image/*" style="display:none" onchange="handleLogo(event)">
+    <button class="btn sm danger" id="logo-del-btn" style="display:none;margin-top:6px" onclick="removeLogo()">Eliminar logo</button>
+  </div>
+  <div class="fg"><label>Nombre del dashboard</label><input id="dash-name" type="text" placeholder="Dashboard Operativo"></div>
+  <div class="frow">
+    <div class="fg"><label>Elaborado por</label><input id="auth-name" type="text" placeholder="Nombre completo"></div>
+    <div class="fg"><label>Cargo / Área</label><input id="auth-role" type="text" placeholder="Gerente de Logística"></div>
+  </div>
+  <div class="frow">
+    <div class="fg"><label>Organización</label><input id="auth-org" type="text" placeholder="Empresa S.A."></div>
+    <div class="fg"><label>Fecha</label><input id="auth-date" type="date"></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn" onclick="closeAuthorModal()">Cancelar</button>
+    <button class="btn primary" onclick="saveAuthor()">Guardar</button>
+  </div>
+</div>
+</div>
+
+<!-- ── PREVIEW MODAL ── -->
+<div class="preview-overlay" id="pv-overlay">
+  <div class="preview-topbar">
+    <h2>Vista Previa</h2>
+    <span class="hint">Arrastra por el asa superior · Redimensiona con ↘</span>
+    <div style="flex:1"></div>
+    <span class="hint" id="pv-page-count" style="font-weight:600"></span>
+    <button class="btn" onclick="openTextBoxModal()" title="Agregar caja de texto a la vista previa">✏️ Agregar texto</button>
+    <button class="btn" onclick="addPreviewPage()">＋ Agregar página</button>
+    <button class="btn" onclick="removeLastPreviewPage()">− Eliminar última</button>
+    <button class="btn primary" onclick="doPrint()">🖨️ Exportar PDF</button>
+    <button class="btn" onclick="closePreview()">✕ Cerrar</button>
+  </div>
+  <div class="preview-canvas-wrap" id="pv-canvas-wrap">
+    <div id="pv-pages-container" style="display:flex;flex-direction:column;gap:20px;align-items:center"></div>
+  </div>
+</div>
+
+<!-- ── TEXT BOX MODAL ── -->
+<div class="overlay" id="txtbox-overlay">
+<div class="modal" style="width:440px">
+  <h3 id="tbm-title">✏️ Nueva caja de texto</h3>
+
+  <div class="fg">
+    <label>Tipo predefinido</label>
+    <div class="tbtype-row">
+      <div class="tbtype-opt sel" data-tbtype="h1" onclick="selTbPreset(this)" style="font-size:15px;font-weight:800">Título</div>
+      <div class="tbtype-opt" data-tbtype="h2" onclick="selTbPreset(this)" style="font-size:13px;font-weight:700">Subtítulo</div>
+      <div class="tbtype-opt" data-tbtype="body" onclick="selTbPreset(this)" style="font-size:12px">Texto</div>
+      <div class="tbtype-opt" data-tbtype="caption" onclick="selTbPreset(this)" style="font-size:11px;color:#9ca3af">Nota</div>
+    </div>
+  </div>
+
+  <div class="fg">
+    <label>Contenido</label>
+    <textarea id="tb-content" rows="3" placeholder="Escribe aquí tu texto..."></textarea>
+  </div>
+
+  <div class="fg">
+    <label>Fuente</label>
+    <div class="font-opts" id="tb-font-row">
+      <div class="font-opt sel" data-font="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" onclick="selTbFont(this)" style="font-family:sans-serif">Sans-serif</div>
+      <div class="font-opt" data-font="Georgia,'Times New Roman',serif" onclick="selTbFont(this)" style="font-family:Georgia,serif">Serif</div>
+      <div class="font-opt" data-font="'Courier New',Courier,monospace" onclick="selTbFont(this)" style="font-family:monospace">Monospace</div>
+      <div class="font-opt" data-font="'Arial Black',Arial,sans-serif" onclick="selTbFont(this)" style="font-family:'Arial Black',sans-serif;font-weight:900">Black</div>
+    </div>
+  </div>
+
+  <div class="frow">
+    <div class="fg">
+      <label>Tamaño (px)</label>
+      <input id="tb-size" type="number" value="28" min="8" max="120">
+    </div>
+    <div class="fg">
+      <label>Peso</label>
+      <div class="toggle-row" style="margin-bottom:0" id="tb-weight-row">
+        <div class="tog-opt" data-fw="400" onclick="selTbWeight(this)">Normal</div>
+        <div class="tog-opt sel" data-fw="700" onclick="selTbWeight(this)">Bold</div>
+        <div class="tog-opt" data-fw="800" onclick="selTbWeight(this)">ExtraBold</div>
+      </div>
+    </div>
+    <div class="fg">
+      <label>Alineación</label>
+      <div class="toggle-row" style="margin-bottom:0" id="tb-align-row">
+        <div class="tog-opt sel" data-ta="left" onclick="selTbAlign(this)">◀</div>
+        <div class="tog-opt" data-ta="center" onclick="selTbAlign(this)">▮</div>
+        <div class="tog-opt" data-ta="right" onclick="selTbAlign(this)">▶</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fg">
+    <label>Color de texto</label>
+    <div class="color-row" id="tb-color-row">
+      <div class="cswatch sel" style="background:#1a1a2e" data-c="#1a1a2e" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#374151" data-c="#374151" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#6b7280" data-c="#6b7280" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#4f46e5" data-c="#4f46e5" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#10b981" data-c="#10b981" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#ef4444" data-c="#ef4444" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#f59e0b" data-c="#f59e0b" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#3b82f6" data-c="#3b82f6" onclick="selTbColor(this)"></div>
+      <div class="cswatch" style="background:#ffffff;border-color:#d1d5db" data-c="#ffffff" onclick="selTbColor(this)"></div>
+      <div class="ccustom" title="Color personalizado">+<input type="color" id="tb-cc" oninput="applyTbCC(this.value)"></div>
+    </div>
+  </div>
+
+  <div class="modal-actions">
+    <button class="btn" onclick="closeTextBoxModal()">Cancelar</button>
+    <button class="btn primary" onclick="saveTextBox()">Guardar</button>
+  </div>
+</div>
+</div>
+
+<!-- PWA install button (shown by browser prompt) -->
+<button id="pwa-install" onclick="pwaInstall()" aria-label="Instalar aplicación">
+  📲 Instalar app
+</button>
+
+<!-- import input -->
+<input type="file" id="imp" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<script>
+'use strict';
+
+/* ──────────────────────────────────────────
+   CONSTANTS
+────────────────────────────────────────── */
+const PALETTE = ['#6366f1','#10b981','#f59e0b','#ef4444','#3b82f6','#ec4899','#8b5cf6','#14b8a6','#f97316','#0ea5e9'];
+const RANK_COLORS = ['#f59e0b','#6366f1','#10b981','#3b82f6','#ec4899','#8b5cf6'];
+
+/* ──────────────────────────────────────────
+   STATE
+────────────────────────────────────────── */
+let state = {
+  almacen:[],
+  compras:[],
+  transporte:[],
+  textBoxes:[],
+  author:{ dashName:'Dashboard Operativo', name:'', role:'', org:'', date:'' },
+  logo: null
+};
+
+/* ──────────────────────────────────────────
+   PERSIST
+────────────────────────────────────────── */
+function loadState(){
+  try{
+    const s = localStorage.getItem('dbv2');
+    if(s) state = JSON.parse(s);
+  }catch(e){}
+  if(!state.textBoxes) state.textBoxes=[];
+  // Ensure text box counter is above any existing IDs to prevent collisions
+  (state.textBoxes).forEach(tb=>{
+    const m=String(tb.id).match(/^tb_(\d+)$/);
+    if(m) _tbCounter=Math.max(_tbCounter,parseInt(m[1]));
+  });
+  applyAuthorUI();
+  renderAll();
+}
+function saveState(){ localStorage.setItem('dbv2', JSON.stringify(state)); }
+function clearAll(){
+  if(!confirm('¿Borrar todo el dashboard?\nSe eliminarán todos los KPIs, textos, logo y datos del autor.\n\nEsta acción no se puede deshacer.')) return;
+  state={ almacen:[], compras:[], transporte:[], textBoxes:[], author:{dashName:'Dashboard Operativo',name:'',role:'',org:'',date:''}, logo:null };
+  pvPositions={}; pvPages=[]; _tbCounter=0;
+  saveState(); applyAuthorUI(); renderAll();
+}
+
+/* ──────────────────────────────────────────
+   TABS
+────────────────────────────────────────── */
+function switchTab(name, btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  (btn || document.querySelector(`[onclick*="${name}"]`)).classList.add('active');
+}
+
+/* ──────────────────────────────────────────
+   KPI MODAL STATE
+────────────────────────────────────────── */
+let _section = '', _editId = null;
+let _color = '#6366f1', _type = 'number', _size = 'size-sm';
+let _circleStyle = 'donut', _rankDisplay = 'list';
+
+function openKPIModal(sec, id=null){
+  _section = sec; _editId = id;
+  const isEdit = id !== null;
+  document.getElementById('modal-title').textContent = isEdit ? 'Editar KPI' : 'Nuevo KPI';
+
+  if(isEdit){
+    const kpi = findKPI(id);
+    if(!kpi) return;
+    document.getElementById('kn').value = kpi.name;
+    _type = kpi.type; _color = kpi.color||'#6366f1'; _size = kpi.size||'size-sm';
+    _circleStyle = (kpi.data&&kpi.data.circleStyle)||'donut';
+    _rankDisplay = (kpi.data&&kpi.data.displayMode)||'list';
+    setTypeUI(_type);
+    setColorUI(_color);
+    setSizeUI(_size);
+    fillFields(kpi);
+  } else {
+    document.getElementById('kn').value='';
+    _type='number'; _color='#6366f1'; _size='size-sm';
+    _circleStyle='donut'; _rankDisplay='list';
+    setTypeUI('number'); setColorUI('#6366f1'); setSizeUI('size-sm');
+    clearFields();
+  }
+  openOverlay('kpi-overlay');
+}
+function closeKPIModal(){ closeOverlay('kpi-overlay'); }
+
+/* Type UI */
+function selType(el){
+  document.querySelectorAll('.type-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  _type = el.dataset.t;
+  showTypeFields(_type);
+  // Hide color picker for circle (has per-segment colors)
+  document.getElementById('fg-color').style.display = _type==='circle' ? 'none' : '';
+}
+function setTypeUI(t){
+  _type=t;
+  document.querySelectorAll('.type-opt').forEach(o=>o.classList.toggle('sel',o.dataset.t===t));
+  showTypeFields(t);
+  document.getElementById('fg-color').style.display = t==='circle' ? 'none' : '';
+}
+function showTypeFields(t){
+  ['number','bar','circle','ranking','button','trend','gauge'].forEach(k=>{
+    const el=document.getElementById('f-'+k);
+    if(el) el.style.display = k===t?'':'none';
+  });
+}
+
+/* Circle style */
+function selCircleStyle(el){
+  document.querySelectorAll('[data-cs]').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  _circleStyle = el.dataset.cs;
+}
+
+/* Rank display */
+function selRankDisplay(el){
+  document.querySelectorAll('[data-rd]').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  _rankDisplay = el.dataset.rd;
+}
+
+/* Color UI */
+function selColor(el){
+  document.querySelectorAll('.cswatch').forEach(s=>s.classList.remove('sel'));
+  el.classList.add('sel');
+  _color = el.dataset.c;
+}
+function setColorUI(c){
+  _color=c;
+  let found=false;
+  document.querySelectorAll('.cswatch').forEach(s=>{ const m=s.dataset.c===c; s.classList.toggle('sel',m); if(m)found=true; });
+  if(!found) document.getElementById('cc').value=c;
+}
+function applyCC(c){ document.querySelectorAll('.cswatch').forEach(s=>s.classList.remove('sel')); _color=c; }
+
+/* Size UI */
+function selSize(el){
+  document.querySelectorAll('.size-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  _size = el.dataset.sz;
+}
+function setSizeUI(sz){
+  _size=sz;
+  document.querySelectorAll('.size-opt').forEach(o=>o.classList.toggle('sel',o.dataset.sz===sz));
+}
+
+/* Circle segment rows */
+function addCiRow(name='',val='',color=''){
+  const rows = document.getElementById('ci-rows');
+  const idx = rows.children.length;
+  const c = color || PALETTE[idx % PALETTE.length];
+  const div = document.createElement('div');
+  div.className = 'ci-row';
+  div.innerHTML = `
+    <div class="ci-color"><input type="color" value="${c}" oninput="this.parentElement.style.background=this.value" style="background:${c}"></div>
+    <input type="text" placeholder="Segmento ${idx+1}" value="${esc(name)}" style="flex:1">
+    <input type="number" placeholder="%" value="${val}" min="0">
+    <button class="ci-del" onclick="this.parentElement.remove()">✕</button>`;
+  div.querySelector('.ci-color').style.background = c;
+  rows.appendChild(div);
+}
+function getCiItems(){
+  return Array.from(document.querySelectorAll('#ci-rows .ci-row')).map(r=>{
+    const inp = r.querySelectorAll('input');
+    return { color: inp[0].value, name: inp[1].value.trim(), value: parseFloat(inp[2].value)||0 };
+  }).filter(i=>i.name||i.value>0);
+}
+
+/* Ranking item rows */
+function addReRow(name='',val=''){
+  const rows = document.getElementById('re-rows');
+  const n = rows.children.length+1;
+  const div = document.createElement('div');
+  div.className = 're-row';
+  div.innerHTML = `<span class="re-num">${n}</span>
+    <input type="text" placeholder="Nombre" value="${esc(name)}" style="flex:1">
+    <input type="text" placeholder="Valor" value="${esc(val)}" style="width:80px;flex-shrink:0">
+    <button class="ci-del" onclick="this.parentElement.remove()">✕</button>`;
+  rows.appendChild(div);
+}
+function getReItems(){
+  return Array.from(document.querySelectorAll('#re-rows .re-row')).map(r=>{
+    const inp = r.querySelectorAll('input');
+    return { name: inp[0].value.trim(), val: inp[1].value.trim() };
+  }).filter(i=>i.name);
+}
+
+/* Clear all field inputs */
+function clearFields(){
+  ['nv','nu','npv','bv','bmax','bu','bpv','stl','tv','tu','gv','gmin','gmax','gu','gpv'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value='';
+  });
+  ['nsp','bsp','cleg','rleg','gsp','gzones'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.checked = id==='cleg'||id==='rleg';
+  });
+  document.getElementById('sts').value='ok';
+  document.getElementById('ci-rows').innerHTML='';
+  document.getElementById('re-rows').innerHTML='';
+  // Add default circle segments
+  addCiRow('Segmento A','40'); addCiRow('Segmento B','35'); addCiRow('Segmento C','25');
+  // Add default rank rows
+  for(let i=1;i<=3;i++) addReRow();
+  // Reset toggles
+  document.querySelectorAll('[data-cs]').forEach(o=>o.classList.toggle('sel',o.dataset.cs==='donut'));
+  document.querySelectorAll('[data-rd]').forEach(o=>o.classList.toggle('sel',o.dataset.rd==='list'));
+  _circleStyle='donut'; _rankDisplay='list';
+  // Reset formula modes to manual
+  ['n','b','g'].forEach(p=>{
+    setValModeById(p,'manual');
+    const fi=document.getElementById(p+'fmla'); if(fi) fi.value='';
+    const pi=document.getElementById(p+'fprev'); if(pi){ pi.textContent='Ingresa una expresión...'; pi.className='fmla-preview empty'; }
+    const ci=document.getElementById('chips-'+p); if(ci) ci.innerHTML='';
+  });
+}
+
+function fillFields(kpi){
+  const d = kpi.data||{};
+  if(kpi.type==='number'){
+    v('nu',d.unit||''); v('npv',d.prevValue||''); ch('nsp',!!d.showPrev);
+    if(d.useFormula){ setValModeById('n','formula'); v('nfmla',d.formula||''); populateKPIChips('chips-n','nfmla'); const inp=document.getElementById('nfmla'); if(inp&&inp.value) previewFmla(inp,'nfprev'); }
+    else { setValModeById('n','manual'); v('nv',d.value||''); }
+  } else if(kpi.type==='bar'){
+    v('bmax',d.max??''); v('bu',d.unit||''); v('bpv',d.prevValue??''); ch('bsp',!!d.showPrev);
+    if(d.useFormula){ setValModeById('b','formula'); v('bfmla',d.formula||''); populateKPIChips('chips-b','bfmla'); const inp=document.getElementById('bfmla'); if(inp&&inp.value) previewFmla(inp,'bfprev'); }
+    else { setValModeById('b','manual'); v('bv',d.current??''); }
+  } else if(kpi.type==='circle'){
+    document.getElementById('ci-rows').innerHTML='';
+    (d.items||[]).forEach(i=>addCiRow(i.name,i.value,i.color));
+    if(!d.items||d.items.length===0){ addCiRow('Segmento A','40'); addCiRow('Segmento B','35'); addCiRow('Segmento C','25'); }
+    ch('cleg',d.showLegend!==false);
+    _circleStyle = d.circleStyle||'donut';
+    document.querySelectorAll('[data-cs]').forEach(o=>o.classList.toggle('sel',o.dataset.cs===_circleStyle));
+  } else if(kpi.type==='ranking'){
+    document.getElementById('re-rows').innerHTML='';
+    (d.items||[]).forEach(i=>addReRow(i.name,i.val));
+    if(!d.items||d.items.length===0){ for(let i=1;i<=3;i++) addReRow(); }
+    ch('rleg',d.showLegend!==false);
+    _rankDisplay = d.displayMode||'list';
+    document.querySelectorAll('[data-rd]').forEach(o=>o.classList.toggle('sel',o.dataset.rd===_rankDisplay));
+  } else if(kpi.type==='button'){
+    v('stl',d.label||''); document.getElementById('sts').value=d.status||'ok';
+  } else if(kpi.type==='trend'){
+    v('tv',(d.values||[]).join(', ')); v('tu',d.unit||'');
+  } else if(kpi.type==='gauge'){
+    v('gmin',d.min??0); v('gmax',d.max??100); v('gu',d.unit||'');
+    v('gpv',d.prevValue??''); ch('gsp',!!d.showPrev); ch('gzones',!!d.zones);
+    if(d.useFormula){ setValModeById('g','formula'); v('gfmla',d.formula||''); populateKPIChips('chips-g','gfmla'); const inp=document.getElementById('gfmla'); if(inp&&inp.value) previewFmla(inp,'gfprev'); }
+    else { setValModeById('g','manual'); v('gv',d.current??''); }
+  }
+}
+
+function collectData(){
+  const t = _type;
+  if(t==='number'){
+    const useFormula = document.getElementById('n-formula')?.style.display!=='none';
+    return { value:g('nv'), unit:g('nu'), prevValue:g('npv'), showPrev:gc('nsp'), useFormula, formula:g('nfmla') };
+  }
+  if(t==='bar'){
+    const useFormula = document.getElementById('b-formula')?.style.display!=='none';
+    return { current:pf(g('bv')), max:pf(g('bmax'))||100, unit:g('bu'), prevValue:pf(g('bpv')), showPrev:gc('bsp'), useFormula, formula:g('bfmla') };
+  }
+  if(t==='circle') return { circleStyle:_circleStyle, items:getCiItems(), showLegend:gc('cleg') };
+  if(t==='ranking') return { displayMode:_rankDisplay, items:getReItems(), showLegend:gc('rleg') };
+  if(t==='button') return { label:g('stl'), status:g('sts') };
+  if(t==='trend'){ const raw=g('tv'); return { values:raw.split(',').map(v=>parseFloat(v.trim())).filter(v=>!isNaN(v)), unit:g('tu') }; }
+  if(t==='gauge'){
+    const useFormula = document.getElementById('g-formula')?.style.display!=='none';
+    return { current:pf(g('gv')), min:pf(g('gmin'))||0, max:pf(g('gmax'))||100, unit:g('gu'), prevValue:pf(g('gpv')), showPrev:gc('gsp'), zones:gc('gzones'), useFormula, formula:g('gfmla') };
+  }
+  return {};
+}
+
+function saveKPI(){
+  const name = document.getElementById('kn').value.trim();
+  if(!name){ document.getElementById('kn').focus(); return; }
+  const data = collectData();
+  if(_editId!==null){
+    const kpi = findKPI(_editId);
+    if(kpi){ Object.assign(kpi,{name,type:_type,color:_color,size:_size,data}); }
+  } else {
+    state[_section].push({ id:Date.now(), name, type:_type, color:_color, size:_size, data });
+  }
+  saveState(); renderGrid(_section); closeKPIModal();
+}
+
+/* ──────────────────────────────────────────
+   RENDER
+────────────────────────────────────────── */
+function renderAll(){ ['almacen','compras','transporte'].forEach(renderGrid); }
+
+function renderGrid(sec){
+  const grid = document.getElementById('grid-'+sec);
+  const items = state[sec];
+  if(!items||items.length===0){
+    grid.innerHTML=`<div class="empty-state"><div class="ei">✨</div>Sin KPIs — haz clic en <strong>+ Agregar KPI</strong></div>`;
+    return;
+  }
+  grid.innerHTML='';
+  items.forEach(kpi=>{
+    const card = document.createElement('div');
+    card.className = `kpi-card ${kpi.size||'size-sm'} display-${kpi.type}`;
+    card.dataset.id = kpi.id;
+    card.dataset.section = sec;
+    card.draggable = true;
+    card.innerHTML = buildCardHTML(kpi);
+    setupDrag(card);
+    grid.appendChild(card);
+  });
+}
+
+function buildCardHTML(kpi){
+  const c = kpi.color||'#6366f1';
+  const d = kpi.data||{};
+  let body = '';
+
+  if(kpi.type==='number'){
+    body = buildNumber(d,c);
+  } else if(kpi.type==='bar'){
+    body = buildBar(d,c);
+  } else if(kpi.type==='circle'){
+    body = buildCircle(d);
+  } else if(kpi.type==='ranking'){
+    body = buildRanking(d,c);
+  } else if(kpi.type==='button'){
+    body = buildButton(d,c);
+  } else if(kpi.type==='trend'){
+    body = buildTrend(d,c);
+  } else if(kpi.type==='gauge'){
+    body = buildGauge(d,c);
+  }
+
+  return `
+    <div class="card-toolbar">
+      <div class="ctool up-btn" title="Subir">↑</div>
+      <div class="ctool dn-btn" title="Bajar">↓</div>
+      <div class="ctool edit-btn" title="Editar">✏️</div>
+      <div class="ctool del-btn" title="Eliminar">🗑️</div>
+    </div>
+    <div class="card-label" contenteditable="true" onblur="renameKPI(this)" data-id="${kpi.id}">${esc(kpi.name)}${kpi.data&&kpi.data.useFormula?'<span class="fmla-badge">ƒ</span>':''}</div>
+    ${body}`;
+}
+
+function buildNumber(d,c){
+  let val = d.value||'—';
+  if(d.useFormula && d.formula){
+    const r=evalFormula(d.formula);
+    val = r!==null ? String(r) : '<span style="color:#ef4444;font-size:18px">⚠ ERR</span>';
+  }
+  const prev = d.prevValue;
+  let prevHTML = '';
+  if(d.showPrev && prev!==''&&prev!=null){
+    const cur = parseFloat(d.value)||0, p = parseFloat(prev)||0;
+    const diff = cur-p, pct = p!==0?((diff/Math.abs(p))*100).toFixed(1):'—';
+    const up = diff>=0;
+    prevHTML=`<div class="prev-row"><span class="arr ${up?'arr-up':'arr-dn'}">${up?'▲':'▼'} ${Math.abs(pct)}%</span><span>vs ${prev} anterior</span></div>`;
+  }
+  return `<div class="num-value" style="color:${c}">${val}</div><div class="num-unit">${d.unit||''}</div>${prevHTML}`;
+}
+
+function buildBar(d,c){
+  let curVal = d.current??0;
+  if(d.useFormula && d.formula){ const r=evalFormula(d.formula); if(r!==null) curVal=r; }
+  const pct = d.max ? Math.min(100,Math.round((curVal/d.max)*100)) : 0;
+  const ppct = (d.showPrev&&d.prevValue!=null&&d.max) ? Math.min(100,Math.round((d.prevValue/d.max)*100)) : null;
+  const ghostBar = ppct!=null ? `<div class="bar-ghost" style="width:${ppct}%;background:${c}"></div>` : '';
+  return `
+    <div class="bar-big" style="color:${c}">${curVal??'—'}<span class="bar-unit"> ${d.unit||''}</span></div>
+    <div class="bar-track">${ghostBar}<div class="bar-fill" style="width:${pct}%;background:${c}"></div></div>
+    <div class="bar-meta"><span>${pct}%</span><span>${d.max??'100'} ${d.unit||''}</span></div>
+    ${d.showPrev&&d.prevValue!=null?`<div class="prev-row"><span style="background:${c};opacity:.3;display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:3px"></span>Anterior: ${d.prevValue}</div>`:''}`;
+}
+
+function buildCircle(d){
+  const items = d.items||[];
+  if(!items.length) return '<div style="color:var(--muted);font-size:13px">Sin segmentos definidos</div>';
+  const total = items.reduce((s,i)=>s+(parseFloat(i.value)||0),0);
+  if(total<=0) return '<div style="color:var(--muted);font-size:13px">Valores en cero</div>';
+
+  const style = d.circleStyle||'donut';
+  const W=120, H=120, cx=60, cy=60, R=50, innerR = style==='donut'?28:0;
+  let paths='', labelParts='', angle=-Math.PI/2;
+
+  items.forEach((item,i)=>{
+    const pct = (parseFloat(item.value)||0)/total;
+    if(pct<0.001) return;
+    const sweep = pct*2*Math.PI;
+    const end = angle+sweep;
+    const x1=f(cx+R*Math.cos(angle)), y1=f(cy+R*Math.sin(angle));
+    const x2=f(cx+R*Math.cos(end)), y2=f(cy+R*Math.sin(end));
+    const la = sweep>Math.PI?1:0;
+    let path;
+    if(innerR>0){
+      const ix1=f(cx+innerR*Math.cos(angle)),iy1=f(cy+innerR*Math.sin(angle));
+      const ix2=f(cx+innerR*Math.cos(end)),iy2=f(cy+innerR*Math.sin(end));
+      path=`M${x1} ${y1} A${R} ${R} 0 ${la} 1 ${x2} ${y2} L${ix2} ${iy2} A${innerR} ${innerR} 0 ${la} 0 ${ix1} ${iy1}Z`;
+    } else {
+      path=`M${cx} ${cy} L${x1} ${y1} A${R} ${R} 0 ${la} 1 ${x2} ${y2}Z`;
+    }
+    const pctLabel = Math.round(pct*100);
+    paths+=`<path d="${path}" fill="${item.color||PALETTE[i%PALETTE.length]}" stroke="white" stroke-width="1.5"><title>${item.name}: ${pctLabel}%</title></path>`;
+    // percent label on slice (only if >8%)
+    if(pct>0.08){
+      const midAngle=angle+sweep/2;
+      const lr=innerR>0?(R+innerR)/2:R*0.6;
+      const lx=f(cx+lr*Math.cos(midAngle)), ly=f(cy+lr*Math.sin(midAngle));
+      paths+=`<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="700" fill="white">${pctLabel}%</text>`;
+    }
+    angle=end;
+    labelParts+=`<div class="leg-item"><div class="leg-dot" style="background:${item.color||PALETTE[i%PALETTE.length]}"></div>${esc(item.name)} (${Math.round(pct*100)}%)</div>`;
+  });
+
+  const legend = d.showLegend!==false ? `<div class="pie-legend">${labelParts}</div>` : '';
+  return `<div class="circle-wrap">
+    <svg class="pie-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${paths}</svg>
+    ${legend}
+  </div>`;
+}
+
+function buildRanking(d,c){
+  const items = d.items||[];
+  const mode = d.displayMode||'list';
+  if(!items.length) return '<div style="color:var(--muted);font-size:13px">Sin ítems</div>';
+
+  const maxVal = Math.max(...items.map(i=>parseFloat(i.val)||0))||1;
+
+  if(mode==='list'){
+    const rows = items.map((it,i)=>{
+      const col = RANK_COLORS[i%RANK_COLORS.length];
+      return `<li class="rank-item">
+        <span class="rank-badge" style="background:${col}">${i+1}</span>
+        <span class="rank-name">${esc(it.name)}</span>
+        <span class="rank-val" style="color:${c}">${esc(it.val)}</span>
+      </li>`;
+    }).join('');
+    return `<ul class="rank-list">${rows}</ul>`;
+  }
+
+  if(mode==='bars-h'){
+    const rows = items.map((it,i)=>{
+      const col = RANK_COLORS[i%RANK_COLORS.length];
+      const v=parseFloat(it.val)||0;
+      const w=Math.round((v/maxVal)*100);
+      return `<div class="bh-item">
+        <div class="bh-label" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="bh-track"><div class="bh-fill" style="width:${w}%;background:${col}">${it.val}</div></div>
+      </div>`;
+    }).join('');
+    const leg = d.showLegend!==false ? `<div class="pie-legend" style="margin-top:8px">${items.map((it,i)=>`<div class="leg-item"><div class="leg-dot" style="background:${RANK_COLORS[i%RANK_COLORS.length]}"></div>${esc(it.name)}</div>`).join('')}</div>` : '';
+    return `<div>${rows}${leg}</div>`;
+  }
+
+  if(mode==='bars-v'){
+    const cols = items.map((it,i)=>{
+      const col = RANK_COLORS[i%RANK_COLORS.length];
+      const v=parseFloat(it.val)||0;
+      const h=Math.round((v/maxVal)*92)+4;
+      return `<div class="bv-col">
+        <div class="bv-val">${it.val}</div>
+        <div class="bv-bar" style="height:${h}px;background:${col}"></div>
+        <div class="bv-lbl" title="${esc(it.name)}">${esc(it.name)}</div>
+      </div>`;
+    }).join('');
+    const leg = d.showLegend!==false ? `<div class="pie-legend" style="margin-top:6px">${items.map((it,i)=>`<div class="leg-item"><div class="leg-dot" style="background:${RANK_COLORS[i%RANK_COLORS.length]}"></div>${esc(it.name)}</div>`).join('')}</div>` : '';
+    return `<div class="bv-wrap">${cols}</div>${leg}`;
+  }
+  return '';
+}
+
+function buildButton(d,c){
+  const sm = {
+    ok:{bg:'#ecfdf5',fg:'#059669'},
+    warn:{bg:'#fffbeb',fg:'#d97706'},
+    error:{bg:'#fef2f2',fg:'#dc2626'},
+    info:{bg:'#eff6ff',fg:'#2563eb'},
+    custom:{bg: c+'22', fg: c}
+  };
+  const s = sm[d.status]||sm.info;
+  return `<div class="status-pill" style="background:${s.bg};color:${s.fg}"><span class="sdot"></span>${esc(d.label||d.status||'Estado')}</div>`;
+}
+
+function buildTrend(d,c){
+  const vals = d.values||[];
+  if(!vals.length) return `<div style="color:var(--muted);font-size:13px">Sin valores</div>`;
+  const last=vals[vals.length-1], prev=vals.length>1?vals[vals.length-2]:null;
+  const arrow = prev!=null?(last>=prev?'↑':'↓'):'';
+  const aC = prev!=null?(last>=prev?'#10b981':'#ef4444'):'#9ca3af';
+  if(vals.length===1) return `<div class="trend-main" style="color:${c}">${last}${d.unit||''}</div>`;
+
+  const W=180,H=55,min=Math.min(...vals),max=Math.max(...vals),range=max-min||1;
+  const pts=vals.map((v,i)=>{
+    const x=f((i/(vals.length-1))*(W-4)+2);
+    const y=f(H-4-((v-min)/range)*(H-8));
+    return `${x},${y}`;
+  }).join(' ');
+  const areaEnd=`${f((vals.length-1)/(vals.length-1)*(W-4)+2)},${H} 2,${H}`;
+  return `<div style="display:flex;align-items:baseline;gap:5px;margin-bottom:4px">
+    <span class="trend-main" style="color:${c}">${last}${d.unit||''}</span>
+    <span style="color:${aC};font-weight:700;font-size:14px">${arrow}</span>
+  </div>
+  <svg class="trend-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    <defs><linearGradient id="tg${vals.length}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${c}" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="${c}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <polygon points="${pts} ${areaEnd}" fill="url(#tg${vals.length})"/>
+    <polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${f((vals.length-1)/(vals.length-1)*(W-4)+2)}" cy="${f(H-4-((last-min)/range)*(H-8))}" r="3.5" fill="${c}"/>
+  </svg>`;
+}
+
+function buildGauge(d,c){
+  let rawCur = d.current||0;
+  if(d.useFormula && d.formula){ const r=evalFormula(d.formula); if(r!==null) rawCur=r; }
+  const cur = parseFloat(rawCur)||0;
+  const minV = parseFloat(d.min)||0;
+  const maxV = parseFloat(d.max)||100;
+  const unit = d.unit||'';
+  const range = maxV-minV||1;
+  const pct = Math.max(0,Math.min(1,(cur-minV)/range));
+
+  // semi-circle: left (cx-R,cy) to right (cx+R,cy) through TOP
+  const W=180, H=105, cx=90, cy=90, R=70, iR=56;
+
+  // Gauge background arc (full semi) - going counterclockwise through top (sweep=0)
+  const bgPath=`M${cx-R} ${cy} A${R} ${R} 0 0 0 ${cx+R} ${cy}`;
+
+  // Color zones: 0-40% green, 40-70% yellow, 70-100% red
+  let zonePaths='';
+  if(d.zones){
+    const zoneData=[{from:0,to:.4,col:'#10b981'},{from:.4,to:.7,col:'#f59e0b'},{from:.7,to:1,col:'#ef4444'}];
+    zoneData.forEach(z=>{
+      const a1=(1-z.from)*Math.PI, a2=(1-z.to)*Math.PI;
+      const zx1=f(cx+R*Math.cos(a1)),zy1=f(cy-R*Math.sin(a1));
+      const zx2=f(cx+R*Math.cos(a2)),zy2=f(cy-R*Math.sin(a2));
+      const la=(z.to-z.from)>0.5?1:0;
+      // inner arc
+      const ix1=f(cx+iR*Math.cos(a1)),iy1=f(cy-iR*Math.sin(a1));
+      const ix2=f(cx+iR*Math.cos(a2)),iy2=f(cy-iR*Math.sin(a2));
+      const dp=`M${zx1} ${zy1} A${R} ${R} 0 ${la} 0 ${zx2} ${zy2} L${ix2} ${iy2} A${iR} ${iR} 0 ${la} 1 ${ix1} ${iy1}Z`;
+      zonePaths+=`<path d="${dp}" fill="${z.col}" opacity=".15"/>`;
+    });
+  }
+
+  // Fill arc
+  let fillPath='';
+  if(pct>0.005){
+    const currA=(1-pct)*Math.PI;
+    const fx=f(cx+R*Math.cos(currA)), fy=f(cy-R*Math.sin(currA));
+    const fLa = pct>0.5?1:0;
+    fillPath=`<path d="M${cx-R} ${cy} A${R} ${R} 0 ${fLa} 0 ${fx} ${fy}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/>`;
+  }
+
+  // Needle
+  const needleA=(1-pct)*Math.PI;
+  const nx=f(cx+(R-10)*Math.cos(needleA)), ny=f(cy-(R-10)*Math.sin(needleA));
+
+  // Previous marker
+  let prevMark='';
+  if(d.showPrev&&d.prevValue!=null&&d.prevValue!==''){
+    const pp=Math.max(0,Math.min(1,(parseFloat(d.prevValue)-minV)/range));
+    const pa=(1-pp)*Math.PI;
+    const px1=f(cx+(R-6)*Math.cos(pa)), py1=f(cy-(R-6)*Math.sin(pa));
+    const px2=f(cx+(R+6)*Math.cos(pa)), py2=f(cy-(R+6)*Math.sin(pa));
+    prevMark=`<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="#d1d5db" stroke-width="3" stroke-linecap="round"/>`;
+  }
+
+  return `<div class="gauge-wrap">
+    <svg class="gauge-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      ${zonePaths}
+      <path d="${bgPath}" fill="none" stroke="#e8eaed" stroke-width="10" stroke-linecap="round"/>
+      ${fillPath}
+      ${prevMark}
+      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#374151" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="6" fill="${c}"/>
+      <circle cx="${cx}" cy="${cy}" r="3.5" fill="white"/>
+      <text x="${cx}" y="${cy-16}" text-anchor="middle" font-size="20" font-weight="800" fill="${c}" font-family="-apple-system,sans-serif">${cur}${unit}</text>
+      <text x="${cx-R+2}" y="${cy+16}" font-size="10" fill="#9ca3af" font-family="-apple-system,sans-serif">${minV}</text>
+      <text x="${cx+R-2}" y="${cy+16}" text-anchor="end" font-size="10" fill="#9ca3af" font-family="-apple-system,sans-serif">${maxV}</text>
+    </svg>
+    ${d.showPrev&&d.prevValue!=null&&d.prevValue!==''?`<div class="prev-row" style="justify-content:center"><span style="width:16px;height:3px;background:#d1d5db;display:inline-block;border-radius:2px;margin-right:4px"></span>Anterior: ${d.prevValue}${unit}</div>`:''}
+  </div>`;
+}
+
+/* ──────────────────────────────────────────
+   FORMULA ENGINE
+────────────────────────────────────────── */
+
+/** Devuelve el valor numérico de un KPI (para usarlo en fórmulas de otros KPIs) */
+function getKPINumVal(kpi){
+  const d=kpi.data||{};
+  if(kpi.type==='number'){
+    if(d.useFormula&&d.formula){ const r=evalFormula(d.formula,kpi.id); return r!==null?r:parseFloat(d.value)||0; }
+    return parseFloat(d.value)||0;
+  }
+  if(kpi.type==='bar'){
+    if(d.useFormula&&d.formula){ const r=evalFormula(d.formula,kpi.id); return r!==null?r:d.current||0; }
+    return d.current||0;
+  }
+  if(kpi.type==='gauge'){
+    if(d.useFormula&&d.formula){ const r=evalFormula(d.formula,kpi.id); return r!==null?r:d.current||0; }
+    return d.current||0;
+  }
+  return 0;
+}
+
+/** Busca un KPI por nombre (case-insensitive) */
+function findKPIByName(name){
+  const lc=name.toLowerCase();
+  for(const sec of ['almacen','compras','transporte']){
+    const k=state[sec].find(k=>k.name.toLowerCase()===lc);
+    if(k) return k;
+  }
+  return null;
+}
+
+/**
+ * Evalúa una fórmula con referencias [Nombre KPI].
+ * Retorna el número resultado o null si hay error.
+ * excludeId: evita referencia circular directa al KPI que se está editando.
+ */
+function evalFormula(formula, excludeId){
+  if(!formula||!formula.trim()) return null;
+  // Substituir [Nombre KPI] → valor numérico
+  const resolved = formula.replace(/\[([^\]]+)\]/g, (match, name)=>{
+    const kpi = findKPIByName(name.trim());
+    if(!kpi) return '0';
+    if(excludeId!==undefined && kpi.id===excludeId) return '0'; // circular guard
+    return String(getKPINumVal(kpi));
+  });
+  // Validar que solo queden chars matemáticos seguros
+  const stripped = resolved.replace(/\s/g,'');
+  if(!/^[-+*/().0-9e]+$/.test(stripped)) return null;
+  try{
+    const result = (new Function('return ('+resolved+')'))();
+    if(!isFinite(result)) return null;
+    return Math.round(result*10000)/10000; // 4 decimales máx
+  }catch(e){ return null; }
+}
+
+/** Preview en tiempo real del resultado */
+function previewFmla(input, previewId){
+  const prev=document.getElementById(previewId);
+  if(!prev) return;
+  const val=input.value.trim();
+  if(!val){ prev.textContent='Ingresa una expresión...'; prev.className='fmla-preview empty'; return; }
+  const result=evalFormula(val);
+  if(result===null){ prev.textContent='❌ Error — revisa la expresión'; prev.className='fmla-preview err'; }
+  else { prev.textContent='= '+result; prev.className='fmla-preview'; }
+}
+
+/** Rellena el contenedor de chips con los KPIs disponibles */
+function populateKPIChips(containerId, inputId){
+  const container=document.getElementById(containerId);
+  if(!container) return;
+  const chips=[];
+  ['almacen','compras','transporte'].forEach(sec=>{
+    state[sec].forEach(kpi=>{
+      if(_editId!==null && kpi.id===_editId) return; // no self-reference
+      if(kpi.type==='number'||kpi.type==='bar'||kpi.type==='gauge'){
+        const val=getKPINumVal(kpi);
+        chips.push(`<div class="kpi-chip" title="Valor actual: ${val}" onclick="insertChip('${inputId}',\`${kpi.name.replace(/`/g,"'")}\`)">[${esc(kpi.name)}]</div>`);
+      }
+    });
+  });
+  container.innerHTML = chips.length
+    ? chips.join('')
+    : '<span style="font-size:11px;color:var(--muted)">No hay KPIs numéricos disponibles aún</span>';
+}
+
+/** Inserta [nombre] en el input en la posición del cursor */
+function insertChip(inputId, name){
+  const input=document.getElementById(inputId);
+  if(!input) return;
+  const s=input.selectionStart, e=input.selectionEnd;
+  const ins='['+name+']';
+  input.value=input.value.slice(0,s)+ins+input.value.slice(e);
+  input.selectionStart=input.selectionEnd=s+ins.length;
+  input.focus();
+  input.dispatchEvent(new Event('input'));
+}
+
+/** Cambia el modo manual/fórmula al hacer clic en el toggle */
+function setValMode(prefix, btn){
+  const mode = btn.dataset.mode;
+  const typeId = prefix==='n'?'number':prefix==='b'?'bar':'gauge';
+  document.querySelectorAll(`#f-${typeId} .vmode-btn`).forEach(b=>b.classList.toggle('active',b===btn));
+  document.getElementById(prefix+'-manual').style.display = mode==='manual'?'':'none';
+  document.getElementById(prefix+'-formula').style.display = mode==='formula'?'':'none';
+  if(mode==='formula'){
+    const inputId=prefix+'fmla';
+    populateKPIChips('chips-'+prefix, inputId);
+    const inp=document.getElementById(inputId);
+    if(inp) previewFmla(inp, prefix+'fprev');
+  }
+}
+
+/** Versión programática de setValMode (sin elemento botón) */
+function setValModeById(prefix, mode){
+  const typeId = prefix==='n'?'number':prefix==='b'?'bar':'gauge';
+  const container=document.getElementById('f-'+typeId);
+  if(!container) return;
+  container.querySelectorAll('.vmode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+  const me=document.getElementById(prefix+'-manual'); if(me) me.style.display=mode==='manual'?'':'none';
+  const fe=document.getElementById(prefix+'-formula'); if(fe) fe.style.display=mode==='formula'?'':'none';
+}
+
+/* ──────────────────────────────────────────
+   CARD ACTIONS (event delegation)
+────────────────────────────────────────── */
+document.addEventListener('click',function(e){
+  const editBtn=e.target.closest('.edit-btn');
+  const delBtn=e.target.closest('.del-btn');
+  const upBtn=e.target.closest('.up-btn');
+  const dnBtn=e.target.closest('.dn-btn');
+  if(editBtn){
+    const card=editBtn.closest('.kpi-card');
+    if(card) openKPIModal(card.dataset.section, parseInt(card.dataset.id));
+    return;
+  }
+  if(delBtn){
+    const card=delBtn.closest('.kpi-card');
+    if(card){ e.stopPropagation(); deleteKPI(card); }
+    return;
+  }
+  if(upBtn){
+    const card=upBtn.closest('.kpi-card');
+    if(card) moveKPI(parseInt(card.dataset.id), card.dataset.section, -1);
+    return;
+  }
+  if(dnBtn){
+    const card=dnBtn.closest('.kpi-card');
+    if(card) moveKPI(parseInt(card.dataset.id), card.dataset.section, 1);
+    return;
+  }
+});
+
+function moveKPI(id, sec, dir){
+  const arr=state[sec]; if(!arr) return;
+  const idx=arr.findIndex(k=>k.id===id); if(idx<0) return;
+  const newIdx=idx+dir;
+  if(newIdx<0||newIdx>=arr.length) return;
+  [arr[idx],arr[newIdx]]=[arr[newIdx],arr[idx]];
+  saveState(); renderGrid(sec);
+}
+
+function deleteKPI(card){
+  if(!confirm('¿Eliminar este KPI?')) return;
+  const sec=card.dataset.section, id=parseInt(card.dataset.id);
+  state[sec]=state[sec].filter(k=>k.id!==id);
+  saveState(); renderGrid(sec);
+}
+
+function renameKPI(el){
+  const id=parseInt(el.dataset.id);
+  for(const sec of ['almacen','compras','transporte']){
+    const kpi=state[sec].find(k=>k.id===id);
+    if(kpi){ kpi.name=el.textContent.trim()||kpi.name; saveState(); return; }
+  }
+}
+
+/* ──────────────────────────────────────────
+   DRAG & DROP (reorder within section)
+────────────────────────────────────────── */
+let dragSrc=null;
+function setupDrag(card){
+  card.addEventListener('dragstart',e=>{ dragSrc=card; card.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; });
+  card.addEventListener('dragend',()=>{ card.classList.remove('dragging'); document.querySelectorAll('.drag-over').forEach(c=>c.classList.remove('drag-over')); });
+  card.addEventListener('dragover',e=>{ e.preventDefault(); if(dragSrc&&dragSrc!==card&&dragSrc.dataset.section===card.dataset.section) card.classList.add('drag-over'); });
+  card.addEventListener('dragleave',()=>card.classList.remove('drag-over'));
+  card.addEventListener('drop',e=>{
+    e.preventDefault(); card.classList.remove('drag-over');
+    if(!dragSrc||dragSrc===card) return;
+    const sec=card.dataset.section;
+    if(dragSrc.dataset.section!==sec) return;
+    const arr=state[sec];
+    const si=arr.findIndex(k=>k.id===parseInt(dragSrc.dataset.id));
+    const ti=arr.findIndex(k=>k.id===parseInt(card.dataset.id));
+    if(si<0||ti<0) return;
+    const [m]=arr.splice(si,1); arr.splice(ti,0,m);
+    saveState(); renderGrid(sec);
+  });
+}
+
+/* ──────────────────────────────────────────
+   AUTHOR MODAL
+────────────────────────────────────────── */
+function openAuthorModal(){
+  const a=state.author||{};
+  v('dash-name',a.dashName||'Dashboard Operativo');
+  v('auth-name',a.name||'');
+  v('auth-role',a.role||'');
+  v('auth-org',a.org||'');
+  v('auth-date',a.date||'');
+  updateLogoPreview();
+  openOverlay('auth-overlay');
+}
+function closeAuthorModal(){ closeOverlay('auth-overlay'); }
+function saveAuthor(){
+  state.author={
+    dashName: g('dash-name')||'Dashboard Operativo',
+    name: g('auth-name'), role: g('auth-role'),
+    org: g('auth-org'), date: g('auth-date')
+  };
+  saveState(); applyAuthorUI(); closeAuthorModal();
+}
+function applyAuthorUI(){
+  const a=state.author||{};
+  const chip=document.getElementById('author-name-chip');
+  chip.textContent = a.name ? `${a.name}${a.role?' · '+a.role:''}` : 'Configurar autor';
+  if(state.logo){
+    const img=document.getElementById('logo-img');
+    img.src=state.logo; img.style.display='';
+    document.getElementById('logo-placeholder').style.display='none';
+  } else {
+    document.getElementById('logo-img').style.display='none';
+    document.getElementById('logo-placeholder').style.display='';
+  }
+}
+
+/* Logo */
+function handleLogo(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    state.logo=ev.target.result;
+    updateLogoPreview();
+  };
+  reader.readAsDataURL(file);
+}
+function updateLogoPreview(){
+  const area=document.getElementById('logo-area');
+  const prev=document.getElementById('logo-preview');
+  const hint=document.getElementById('logo-hint');
+  const delBtn=document.getElementById('logo-del-btn');
+  if(state.logo){
+    prev.src=state.logo; prev.style.display='block';
+    hint.style.display='none'; delBtn.style.display='';
+  } else {
+    prev.style.display='none'; hint.style.display='';
+    delBtn.style.display='none';
+  }
+}
+function removeLogo(){ state.logo=null; updateLogoPreview(); applyAuthorUI(); }
+
+/* ──────────────────────────────────────────
+   PREVIEW MODAL  (multi-page, landscape)
+────────────────────────────────────────── */
+let pvPositions = {}; // {kpiId: {x, y, w, page}}
+let pvPages     = []; // [1, 2, ...] page numbers
+
+const PV_W = 986;  // canvas width (1086px page - 64px padding - 36px right gap)
+const PV_H = 620;  // canvas height per page
+const PV_GAP = 14;
+// Rough height estimates per type
+const PV_H_EST = {number:110,bar:145,circle:215,ranking:220,button:85,trend:155,gauge:170};
+
+function openPreview(){
+  if(!pvPages.length) pvPages=[1];
+  buildPreviewPage();
+  document.getElementById('pv-overlay').classList.add('open');
+}
+function closePreview(){ document.getElementById('pv-overlay').classList.remove('open'); }
+
+/* Returns all KPIs from all sections with metadata */
+function getAllKPIsFlat(){
+  const defs=[{key:'almacen',icon:'📦',label:'Almacén'},{key:'compras',icon:'🛒',label:'Compras'},{key:'transporte',icon:'🚚',label:'Transporte'}];
+  const out=[];
+  defs.forEach(d=>{ (state[d.key]||[]).forEach(kpi=>out.push({...kpi,_icon:d.icon,_label:d.label})); });
+  return out;
+}
+
+/* Auto-layout KPIs + text boxes that have no saved position */
+function autoLayoutKPIs(allKPIs){
+  const W_MAP={'size-sm':220,'size-md':280,'size-lg':354,'size-xl':PV_W};
+  let page=1, cx=0, cy=0, rowH=0;
+  // KPIs first
+  allKPIs.forEach(kpi=>{
+    if(pvPositions[kpi.id]) return;
+    const w=W_MAP[kpi.size||'size-sm'];
+    const h=PV_H_EST[kpi.type]||160;
+    if(cx+w>PV_W && cx>0){ cx=0; cy+=rowH+PV_GAP; rowH=0; }
+    if(cy+h>PV_H){ page++; if(!pvPages.includes(page)) pvPages.push(page); cx=0; cy=0; rowH=0; }
+    pvPositions[kpi.id]={x:cx,y:cy,w,page};
+    cx+=w+PV_GAP;
+    rowH=Math.max(rowH,h);
+  });
+  // Then text boxes
+  (state.textBoxes||[]).forEach(tb=>{
+    if(pvPositions[tb.id]) return;
+    const w=400, h=Math.max(60,(tb.fontSize||24)*2+40);
+    if(cx+w>PV_W && cx>0){ cx=0; cy+=rowH+PV_GAP; rowH=0; }
+    if(cy+h>PV_H){ page++; if(!pvPages.includes(page)) pvPages.push(page); cx=0; cy=0; rowH=0; }
+    pvPositions[tb.id]={x:cx,y:cy,w,page};
+    cx+=w+PV_GAP;
+    rowH=Math.max(rowH,h);
+  });
+}
+
+function buildPreviewPage(){
+  const container=document.getElementById('pv-pages-container');
+  const a=state.author||{};
+  const dateStr=a.date?new Date(a.date+'T12:00:00').toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'}):'';
+
+  const allKPIs=getAllKPIsFlat();
+  autoLayoutKPIs(allKPIs);
+
+  const logoHTML=state.logo?`<img class="pv-page-header-logo" src="${state.logo}" alt="Logo">`:'';
+
+  const pagesHTML=pvPages.map((pg,idx)=>{
+    const pgKPIs=allKPIs.filter(k=>(pvPositions[k.id]?.page||1)===pg);
+
+    // Header: full on page 1, mini on rest
+    const header = idx===0 ? `
+      <div class="pv-page-header">
+        ${logoHTML}
+        <div class="pv-header-info">
+          <h1>${esc(a.dashName||'Dashboard Operativo')}</h1>
+          <p>${a.org?esc(a.org)+' · ':''}${dateStr||new Date().toLocaleDateString('es-MX')}</p>
+        </div>
+        <div class="pv-author-block">
+          ${a.name?`<strong>${esc(a.name)}</strong><br>`:''}
+          ${a.role?esc(a.role)+'<br>':''}
+          ${a.org?esc(a.org):''}
+        </div>
+      </div>` : `
+      <div class="pv-page-mini-header">
+        <span>${esc(a.dashName||'Dashboard Operativo')}</span>
+        <span>Página ${pg} de ${pvPages.length}</span>
+      </div>`;
+
+    const kpiCards=pgKPIs.map(kpi=>{
+      const pos=pvPositions[kpi.id]||{x:0,y:0,w:220};
+      const totalPages=pvPages.length;
+      const pgBtns=totalPages>1?`
+        <div class="pv-pg-btns">
+          ${pg>1?`<button class="pv-pg-btn" onclick="moveCardToPage(${kpi.id},${pg-1})" title="Mover a pág ${pg-1}">◀${pg-1}</button>`:''}
+          <span style="font-size:9px;color:var(--muted);padding:0 2px">p${pg}</span>
+          ${pg<pvPages.length?`<button class="pv-pg-btn" onclick="moveCardToPage(${kpi.id},${pg+1})" title="Mover a pág ${pg+1}">${pg+1}▶</button>`:''}
+        </div>`:'';
+      return `<div class="pv-card" data-id="${kpi.id}" data-page="${pg}" data-cardtype="kpi" style="left:${pos.x}px;top:${pos.y}px;width:${pos.w}px">
+        <div class="pv-drag-handle">
+          <span class="grip">⠿</span>
+          <span style="overflow:hidden;text-overflow:ellipsis">${kpi._icon} ${esc(kpi.name)}</span>
+          ${pgBtns}
+        </div>
+        <div class="kpi-card display-${kpi.type}">${buildCardContentOnly(kpi)}</div>
+        <div class="pv-resize" title="Redimensionar">↘</div>
+      </div>`;
+    }).join('');
+
+    // Text box cards for this page
+    const pgTBs=(state.textBoxes||[]).filter(tb=>(pvPositions[tb.id]?.page||1)===pg);
+    const tbMaxY=pgTBs.reduce((m,tb)=>Math.max(m,(pvPositions[tb.id]?.y||0)+Math.max(60,(tb.fontSize||24)*2+40)+10),0);
+    const tbCards=pgTBs.map(tb=>{
+      const pos=pvPositions[tb.id]||{x:0,y:0,w:400};
+      const totalPages=pvPages.length;
+      const pgBtns=totalPages>1?`
+          ${pg>1?`<button class="pv-pg-btn" onclick="moveCardToPage('${tb.id}',${pg-1})" title="Mover a pág ${pg-1}">◀${pg-1}</button>`:''}
+          <span style="font-size:9px;color:var(--muted);padding:0 2px">p${pg}</span>
+          ${pg<pvPages.length?`<button class="pv-pg-btn" onclick="moveCardToPage('${tb.id}',${pg+1})" title="Mover a pág ${pg+1}">${pg+1}▶</button>`:''}
+        `:'';
+      const preview=esc((tb.content||'').slice(0,30))+(tb.content&&tb.content.length>30?'…':'');
+      return `<div class="pv-card pv-txt-card" data-id="${tb.id}" data-page="${pg}" data-cardtype="txt" style="left:${pos.x}px;top:${pos.y}px;width:${pos.w}px">
+        <div class="pv-drag-handle">
+          <span class="grip">⠿</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;flex:1">✏️ ${preview||'(texto vacío)'}</span>
+          <div class="pv-pg-btns" style="display:flex;gap:2px;flex-shrink:0">
+            ${pgBtns}
+            <button class="pv-pg-btn" onclick="openTextBoxModal('${tb.id}')" title="Editar estilo" style="color:#4f46e5">✎</button>
+            <button class="pv-pg-btn" onclick="deleteTB('${tb.id}')" title="Eliminar" style="color:#ef4444">✕</button>
+          </div>
+        </div>
+        <div class="pv-txt-body" data-tbid="${tb.id}" contenteditable="true"
+          style="font-family:${tb.fontFamily};font-size:${tb.fontSize}px;font-weight:${tb.fontWeight};color:${tb.color};text-align:${tb.align}"
+          onblur="saveTBContent(this)">${esc(tb.content||'')}</div>
+        <div class="pv-resize" title="Redimensionar">↘</div>
+      </div>`;
+    }).join('');
+
+    const maxY=Math.max(
+      pgKPIs.reduce((m,k)=>Math.max(m,(pvPositions[k.id]?.y||0)+(PV_H_EST[k.type]||160)+10),PV_H),
+      tbMaxY, PV_H
+    );
+
+    return `<div class="pv-page-wrap" data-page="${pg}" id="pv-pw-${pg}">
+      ${header}
+      <div class="pv-canvas" id="pv-canvas-${pg}" data-page="${pg}" style="height:${maxY}px">
+        ${kpiCards}${tbCards}
+      </div>
+      <div class="pv-page-label">Página ${pg}</div>
+    </div>`;
+  }).join('');
+
+  container.innerHTML=pagesHTML;
+  // update counter
+  const cnt=document.getElementById('pv-page-count');
+  if(cnt) cnt.textContent=`${pvPages.length} página${pvPages.length>1?'s':''}`;
+  setupPreviewDrag();
+}
+
+function buildCardContentOnly(kpi){
+  const c=kpi.color||'#6366f1', d=kpi.data||{};
+  if(kpi.type==='number') return buildNumber(d,c);
+  if(kpi.type==='bar') return buildBar(d,c);
+  if(kpi.type==='circle') return buildCircle(d);
+  if(kpi.type==='ranking') return buildRanking(d,c);
+  if(kpi.type==='button') return buildButton(d,c);
+  if(kpi.type==='trend') return buildTrend(d,c);
+  if(kpi.type==='gauge') return buildGauge(d,c);
+  return '';
+}
+
+/* ── Preview drag+resize: mouse + touch unified ── */
+function setupPreviewDrag(){
+  let active=null;
+
+  // Normalize pointer coords from both MouseEvent and TouchEvent
+  function coords(e){ return e.touches ? {x:e.touches[0].clientX,y:e.touches[0].clientY} : {x:e.clientX,y:e.clientY}; }
+
+  document.querySelectorAll('#pv-pages-container .pv-card').forEach(card=>{
+    const handle=card.querySelector('.pv-drag-handle');
+    const resizer=card.querySelector('.pv-resize');
+
+    function startDrag(e){
+      if(e.button!=null&&e.button!==0) return;
+      if(e.target.closest('.pv-pg-btn,.pv-txt-body')) return;
+      e.preventDefault();
+      const {x,y}=coords(e);
+      active={type:'drag',card,startMX:x,startMY:y,
+        startL:parseInt(card.style.left)||0,startT:parseInt(card.style.top)||0};
+      card.style.zIndex='50';
+    }
+    function startResize(e){
+      if(e.button!=null&&e.button!==0) return;
+      e.preventDefault(); e.stopPropagation();
+      const {x}=coords(e);
+      active={type:'resize',card,startMX:x,startW:card.offsetWidth};
+      card.style.zIndex='50';
+    }
+
+    handle.addEventListener('mousedown', startDrag);
+    handle.addEventListener('touchstart', startDrag, {passive:false});
+    resizer.addEventListener('mousedown', startResize);
+    resizer.addEventListener('touchstart', startResize, {passive:false});
+  });
+
+  function onMove(e){
+    if(!active) return;
+    const {x,y}=coords(e);
+    const id=active.card.dataset.id;
+    if(active.type==='drag'){
+      const newL=Math.max(0,active.startL+(x-active.startMX));
+      const newT=Math.max(0,active.startT+(y-active.startMY));
+      active.card.style.left=newL+'px';
+      active.card.style.top=newT+'px';
+      if(pvPositions[id]){pvPositions[id].x=newL;pvPositions[id].y=newT;}
+    } else {
+      const newW=Math.max(160,active.startW+(x-active.startMX));
+      active.card.style.width=newW+'px';
+      if(pvPositions[id]) pvPositions[id].w=newW;
+    }
+  }
+  function onUp(){ if(active){active.card.style.zIndex='1';active=null;} }
+  function onTouchMove(e){ if(active){ e.preventDefault(); onMove(e); } }
+
+  // Clean up old listeners before re-attaching
+  document.removeEventListener('mousemove',window._pvMove);
+  document.removeEventListener('mouseup',window._pvUp);
+  document.removeEventListener('touchmove',window._pvTMove);
+  document.removeEventListener('touchend',window._pvTUp);
+  window._pvMove=onMove; window._pvUp=onUp;
+  window._pvTMove=onTouchMove; window._pvTUp=onUp;
+  document.addEventListener('mousemove',onMove);
+  document.addEventListener('mouseup',onUp);
+  document.addEventListener('touchmove',onTouchMove,{passive:false});
+  document.addEventListener('touchend',onUp);
+}
+
+/* Move a card to a different page and rebuild */
+function moveCardToPage(kpiId, targetPage){
+  if(!pvPages.includes(targetPage)) return;
+  if(pvPositions[kpiId]){
+    pvPositions[kpiId].page=targetPage;
+    pvPositions[kpiId].x=0; pvPositions[kpiId].y=0;
+  }
+  buildPreviewPage();
+}
+
+/* Add / remove pages */
+function addPreviewPage(){
+  const nextPg=Math.max(...pvPages)+1;
+  pvPages.push(nextPg);
+  buildPreviewPage();
+}
+function removeLastPreviewPage(){
+  if(pvPages.length<=1) return;
+  const last=Math.max(...pvPages);
+  // Move any cards on last page to previous page
+  const prev=last-1;
+  Object.keys(pvPositions).forEach(id=>{
+    if((pvPositions[id]?.page||1)===last){
+      pvPositions[id].page=prev;
+      pvPositions[id].x=0; pvPositions[id].y=0;
+    }
+  });
+  pvPages=pvPages.filter(p=>p!==last);
+  buildPreviewPage();
+}
+
+/* ──────────────────────────────────────────
+   PRINT / PDF  (opens a dedicated new window)
+────────────────────────────────────────── */
+function doPrint(){
+  // Make sure preview is up-to-date
+  if(!pvPages.length){ pvPages=[1]; buildPreviewPage(); }
+
+  const a=state.author||{};
+  const dateStr=a.date?new Date(a.date+'T12:00:00').toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'}):new Date().toLocaleDateString('es-MX');
+  const allKPIs=getAllKPIsFlat();
+  autoLayoutKPIs(allKPIs);
+
+  const logoSrc=state.logo||'';
+
+  // Build one print-page per pvPage
+  const pagesHTML=pvPages.map((pg,idx)=>{
+    const pgKPIs=allKPIs.filter(k=>(pvPositions[k.id]?.page||1)===pg);
+
+    const logoTag=logoSrc?`<img style="max-height:44px;max-width:130px;object-fit:contain;border-radius:4px" src="${logoSrc}" alt="">`:'';
+    const header=idx===0?`
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid #e8eaed">
+        ${logoTag}
+        <div style="flex:1">
+          <div style="font-size:18px;font-weight:800;color:#1a1a2e;letter-spacing:-.3px">${esc(a.dashName||'Dashboard Operativo')}</div>
+          <div style="font-size:11px;color:#6b7280;margin-top:3px">${a.org?esc(a.org)+' · ':''}${dateStr}</div>
+        </div>
+        <div style="text-align:right;font-size:11px;color:#6b7280;line-height:1.8">
+          ${a.name?`<strong style="color:#1a1a2e">${esc(a.name)}</strong><br>`:''}
+          ${a.role?esc(a.role)+'<br>':''}
+        </div>
+      </div>`
+      :`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #e8eaed">
+          <span style="font-size:11px;font-weight:700;color:#6b7280">${esc(a.dashName||'Dashboard Operativo')}</span>
+          <span style="font-size:10px;color:#9ca3af">Página ${pg} de ${pvPages.length}</span>
+        </div>`;
+
+    const kpiDivs=pgKPIs.map(kpi=>{
+      const pos=pvPositions[kpi.id]||{x:0,y:0,w:220};
+      return `<div style="position:absolute;left:${pos.x}px;top:${pos.y}px;width:${pos.w}px;box-sizing:border-box">
+        <div class="kpi-card" style="width:100%">
+          <div class="card-label">${esc(kpi.name)}</div>
+          ${buildCardContentOnly(kpi)}
+        </div>
+      </div>`;
+    }).join('');
+
+    // Text boxes for this page
+    const pgTBs=(state.textBoxes||[]).filter(tb=>(pvPositions[tb.id]?.page||1)===pg);
+    const tbDivs=pgTBs.map(tb=>{
+      const pos=pvPositions[tb.id]||{x:0,y:0,w:400};
+      return `<div style="position:absolute;left:${pos.x}px;top:${pos.y}px;width:${pos.w}px;box-sizing:border-box;
+        font-family:${tb.fontFamily};font-size:${tb.fontSize}px;font-weight:${tb.fontWeight};
+        color:${tb.color};text-align:${tb.align};line-height:1.45;word-break:break-word;white-space:pre-wrap;
+        padding:4px 0">${esc(tb.content||'')}</div>`;
+    }).join('');
+
+    const canvasH=Math.max(
+      pgKPIs.reduce((m,k)=>Math.max(m,(pvPositions[k.id]?.y||0)+(PV_H_EST[k.type]||160)+14),PV_H),
+      pgTBs.reduce((m,tb)=>Math.max(m,(pvPositions[tb.id]?.y||0)+Math.max(60,(tb.fontSize||24)*2+40)+14),0)
+    );
+
+    return `<div class="print-page">
+      ${header}
+      <div style="position:relative;height:${canvasH}px">${kpiDivs}${tbDivs}</div>
+    </div>`;
+  }).join('');
+
+  // Complete CSS — inline colors work because print-color-adjust:exact is forced
+  const css=`
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;
+      -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fff}
+    @page{size:A4 landscape;margin:8mm}
+    .print-page{width:277mm;min-height:185mm;padding:8mm 10mm;page-break-after:always;break-after:page;background:#fff;overflow:hidden}
+    .kpi-card{background:#fff;border-radius:10px;border:1px solid #e8eaed;padding:14px 14px 12px;display:block}
+    .card-label{font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+    /* NUMBER */
+    .num-value{font-size:32px;font-weight:800;line-height:1;letter-spacing:-1.5px}
+    .num-unit{font-size:11px;color:#6b7280;margin-top:3px}
+    .prev-row{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:10px;color:#b0b5bf}
+    .arr-up{color:#10b981}.arr-dn{color:#ef4444}
+    /* BAR */
+    .bar-big{font-size:22px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+    .bar-unit{font-size:12px;color:#9ca3af;font-weight:400}
+    .bar-track{background:#f0f0f5;border-radius:5px;height:8px;margin:8px 0 5px;overflow:hidden;position:relative}
+    .bar-fill{height:100%;border-radius:5px;display:block}
+    .bar-ghost{position:absolute;top:0;left:0;height:100%;border-radius:5px}
+    .bar-meta{display:flex;justify-content:space-between;font-size:10px;color:#6b7280}
+    /* CIRCLE/PIE */
+    .circle-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+    .pie-legend{display:flex;flex-wrap:wrap;gap:5px 10px;justify-content:center}
+    .leg-item{display:flex;align-items:center;gap:4px;font-size:10px;color:#6b7280}
+    .leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    /* RANKING list */
+    .rank-list{list-style:none}
+    .rank-item{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #e8eaed;font-size:11px}
+    .rank-item:last-child{border-bottom:none}
+    .rank-badge{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;flex-shrink:0}
+    .rank-name{flex:1;font-weight:500}.rank-val{font-weight:700}
+    /* RANKING bars-h */
+    .bh-item{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:10px}
+    .bh-label{width:68px;text-align:right;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bh-track{flex:1;background:#f0f0f5;border-radius:3px;height:14px;overflow:hidden}
+    .bh-fill{height:100%;border-radius:3px;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;font-size:9px;font-weight:700;color:#fff;min-width:16px}
+    /* RANKING bars-v */
+    .bv-wrap{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:5px}
+    .bv-col{display:flex;flex-direction:column;align-items:center;flex:1;gap:2px}
+    .bv-bar{width:100%;border-radius:4px 4px 0 0;min-height:4px;display:block}
+    .bv-lbl{font-size:9px;color:#6b7280;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38px}
+    .bv-val{font-size:9px;font-weight:700;color:#6b7280}
+    /* STATUS */
+    .status-pill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:50px;font-size:12px;font-weight:600;margin-top:4px}
+    .sdot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8;display:inline-block}
+    /* TREND */
+    .trend-main{font-size:22px;font-weight:800;letter-spacing:-1px}
+    .trend-svg{overflow:visible;display:block}
+    /* GAUGE */
+    .gauge-wrap{display:flex;flex-direction:column;align-items:center}
+    .gauge-svg{overflow:visible;display:block}
+    /* formula badge */
+    .fmla-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:3px;background:#eef2ff;border:1px solid #c7d2fe;font-size:9px;color:#4f46e5;margin-left:4px}
+  `;
+
+  const fullHTML=`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${esc(a.dashName||'Dashboard')}</title><style>${css}</style></head><body>${pagesHTML}</body></html>`;
+
+  const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  const win=window.open('','_blank','width=1200,height=850');
+  if(!win){
+    if(isMobile){
+      alert('Ventana emergente bloqueada.\n\nPara exportar en móvil:\n• iOS Safari: Compartir ↑ → Imprimir\n• Android Chrome: Menú ⋮ → Compartir → Imprimir\n\nO activa ventanas emergentes en la configuración de tu navegador.');
+    } else {
+      alert('Permite ventanas emergentes para exportar PDF.\nBusca el ícono de bloqueo en la barra de dirección.');
+    }
+    return;
+  }
+  win.document.write(fullHTML);
+  win.document.close();
+  win.focus();
+  // On mobile, a short delay lets the window render before print dialog
+  setTimeout(()=>win.print(), isMobile ? 1200 : 600);
+}
+
+/* ──────────────────────────────────────────
+   TEXT BOX MODAL
+────────────────────────────────────────── */
+let _tbEditId = null;
+let _tbColor  = '#1a1a2e';
+let _tbFont   = "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif";
+let _tbWeight = '700';
+let _tbAlign  = 'left';
+let _tbCounter = 0;
+
+const TB_PRESETS = {
+  h1:      { fontSize:34, fontWeight:'800', color:'#1a1a2e' },
+  h2:      { fontSize:22, fontWeight:'700', color:'#374151' },
+  body:    { fontSize:14, fontWeight:'400', color:'#374151' },
+  caption: { fontSize:11, fontWeight:'400', color:'#9ca3af' }
+};
+
+function openTextBoxModal(id=null){
+  _tbEditId = id;
+  document.getElementById('tbm-title').textContent = id ? '✏️ Editar caja de texto' : '✏️ Nueva caja de texto';
+
+  if(id){
+    const tb = (state.textBoxes||[]).find(t=>t.id===id);
+    if(!tb) return;
+    document.getElementById('tb-content').value = tb.content||'';
+    document.getElementById('tb-size').value = tb.fontSize||24;
+    _tbColor=tb.color||'#1a1a2e'; _tbFont=tb.fontFamily; _tbWeight=String(tb.fontWeight||'700'); _tbAlign=tb.align||'left';
+    // update font UI
+    document.querySelectorAll('.font-opt').forEach(o=>o.classList.toggle('sel', o.dataset.font===_tbFont));
+    // update weight UI
+    document.querySelectorAll('#tb-weight-row .tog-opt').forEach(o=>o.classList.toggle('sel', o.dataset.fw===_tbWeight));
+    // update align UI
+    document.querySelectorAll('#tb-align-row .tog-opt').forEach(o=>o.classList.toggle('sel', o.dataset.ta===_tbAlign));
+    // update color UI
+    let foundC=false;
+    document.querySelectorAll('#tb-color-row .cswatch').forEach(s=>{ const m=s.dataset.c===_tbColor; s.classList.toggle('sel',m); if(m)foundC=true; });
+    if(!foundC) document.getElementById('tb-cc').value=_tbColor;
+    // reset preset selection
+    document.querySelectorAll('.tbtype-opt').forEach(o=>o.classList.remove('sel'));
+  } else {
+    document.getElementById('tb-content').value='';
+    document.getElementById('tb-size').value=28;
+    _tbColor='#1a1a2e'; _tbFont="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif";
+    _tbWeight='700'; _tbAlign='left';
+    document.querySelectorAll('.font-opt').forEach((o,i)=>o.classList.toggle('sel',i===0));
+    document.querySelectorAll('#tb-weight-row .tog-opt').forEach(o=>o.classList.toggle('sel',o.dataset.fw==='700'));
+    document.querySelectorAll('#tb-align-row .tog-opt').forEach(o=>o.classList.toggle('sel',o.dataset.ta==='left'));
+    document.querySelectorAll('#tb-color-row .cswatch').forEach((s,i)=>s.classList.toggle('sel',i===0));
+    document.querySelectorAll('.tbtype-opt').forEach((o,i)=>o.classList.toggle('sel',i===0));
+  }
+  openOverlay('txtbox-overlay');
+}
+function closeTextBoxModal(){ closeOverlay('txtbox-overlay'); }
+
+function selTbPreset(el){
+  document.querySelectorAll('.tbtype-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  const preset=TB_PRESETS[el.dataset.tbtype];
+  if(!preset) return;
+  document.getElementById('tb-size').value=preset.fontSize;
+  _tbWeight=String(preset.fontWeight);
+  document.querySelectorAll('#tb-weight-row .tog-opt').forEach(o=>o.classList.toggle('sel',o.dataset.fw===_tbWeight));
+  // color
+  _tbColor=preset.color;
+  let found=false;
+  document.querySelectorAll('#tb-color-row .cswatch').forEach(s=>{ const m=s.dataset.c===_tbColor; s.classList.toggle('sel',m); if(m)found=true; });
+  if(!found) document.getElementById('tb-cc').value=_tbColor;
+}
+function selTbFont(el){
+  document.querySelectorAll('.font-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  _tbFont=el.dataset.font;
+}
+function selTbWeight(el){
+  document.querySelectorAll('#tb-weight-row .tog-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  _tbWeight=el.dataset.fw;
+}
+function selTbAlign(el){
+  document.querySelectorAll('#tb-align-row .tog-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+  _tbAlign=el.dataset.ta;
+}
+function selTbColor(el){
+  document.querySelectorAll('#tb-color-row .cswatch').forEach(s=>s.classList.remove('sel'));
+  el.classList.add('sel');
+  _tbColor=el.dataset.c;
+}
+function applyTbCC(c){
+  document.querySelectorAll('#tb-color-row .cswatch').forEach(s=>s.classList.remove('sel'));
+  _tbColor=c;
+}
+
+function saveTextBox(){
+  const content=document.getElementById('tb-content').value.trim();
+  const fontSize=parseInt(document.getElementById('tb-size').value)||24;
+
+  if(_tbEditId){
+    // Edit existing
+    const tb=(state.textBoxes||[]).find(t=>t.id===_tbEditId);
+    if(tb){
+      tb.content=content; tb.fontFamily=_tbFont; tb.fontSize=fontSize;
+      tb.fontWeight=_tbWeight; tb.color=_tbColor; tb.align=_tbAlign;
+    }
+  } else {
+    // New text box
+    _tbCounter++;
+    const id='tb_'+_tbCounter;
+    if(!state.textBoxes) state.textBoxes=[];
+    state.textBoxes.push({ id, content, fontFamily:_tbFont, fontSize, fontWeight:_tbWeight, color:_tbColor, align:_tbAlign });
+    // pvPositions will be set by autoLayoutKPIs on next build
+  }
+  saveState();
+  closeTextBoxModal();
+  buildPreviewPage();
+}
+
+/* Inline content edit (onblur from contenteditable) */
+function saveTBContent(el){
+  const id=el.dataset.tbid;
+  const tb=(state.textBoxes||[]).find(t=>t.id===id);
+  if(tb){ tb.content=el.innerText||el.textContent||''; saveState(); }
+}
+
+/* Delete text box */
+function deleteTB(id){
+  state.textBoxes=(state.textBoxes||[]).filter(t=>t.id!==id);
+  delete pvPositions[id];
+  saveState();
+  buildPreviewPage();
+}
+
+/* ──────────────────────────────────────────
+   EXPORT / IMPORT JSON
+────────────────────────────────────────── */
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='dashboard_'+new Date().toISOString().slice(0,10)+'.json';
+  a.click(); URL.revokeObjectURL(url);
+}
+function handleImport(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const imported=JSON.parse(ev.target.result);
+      if(confirm('¿Reemplazar el dashboard con los datos importados?')){
+        state=imported;
+        if(!state.textBoxes) state.textBoxes=[];
+        _tbCounter=0;
+        state.textBoxes.forEach(tb=>{ const m=String(tb.id).match(/^tb_(\d+)$/); if(m) _tbCounter=Math.max(_tbCounter,parseInt(m[1])); });
+        pvPositions={}; pvPages=[];
+        saveState(); applyAuthorUI(); renderAll();
+      }
+    }catch(e){ alert('Archivo JSON inválido: '+e.message); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
+/* ──────────────────────────────────────────
+   OVERLAY HELPERS
+────────────────────────────────────────── */
+function openOverlay(id){ document.getElementById(id).classList.add('open'); }
+function closeOverlay(id){ document.getElementById(id).classList.remove('open'); }
+document.getElementById('kpi-overlay').addEventListener('click',function(e){ if(e.target===this) closeKPIModal(); });
+document.getElementById('auth-overlay').addEventListener('click',function(e){ if(e.target===this) closeAuthorModal(); });
+
+/* ──────────────────────────────────────────
+   UTILITIES
+────────────────────────────────────────── */
+function g(id){ const el=document.getElementById(id); return el?el.value:''; }
+function v(id,val){ const el=document.getElementById(id); if(el) el.value=val; }
+function gc(id){ const el=document.getElementById(id); return el?el.checked:false; }
+function ch(id,val){ const el=document.getElementById(id); if(el) el.checked=!!val; }
+function pf(v){ const n=parseFloat(v); return isNaN(n)?null:n; }
+function f(n){ return Math.round(n*100)/100; }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function findKPI(id){
+  for(const sec of ['almacen','compras','transporte']){
+    const k=state[sec].find(k=>k.id===id); if(k) return k;
+  }
+  return null;
+}
+
+/* ──────────────────────────────────────────
+   KEYBOARD
+────────────────────────────────────────── */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    closeOverlay('kpi-overlay'); closeOverlay('auth-overlay'); closeOverlay('txtbox-overlay'); closePreview();
+  }
+});
+document.getElementById('txtbox-overlay').addEventListener('click',function(e){ if(e.target===this) closeTextBoxModal(); });
+
+/* ──────────────────────────────────────────
+   INIT
+────────────────────────────────────────── */
+/* ──────────────────────────────────────────
+   PWA — Service Worker + Install Prompt
+────────────────────────────────────────── */
+let _pwaPrompt = null;
+
+// Capture install prompt (Chrome/Android/Edge)
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  _pwaPrompt = e;
+  const btn = document.getElementById('pwa-install');
+  if(btn) btn.classList.add('show');
+});
+
+function pwaInstall(){
+  if(!_pwaPrompt) return;
+  _pwaPrompt.prompt();
+  _pwaPrompt.userChoice.then(result => {
+    _pwaPrompt = null;
+    const btn = document.getElementById('pwa-install');
+    if(btn) btn.classList.remove('show');
+  });
+}
+
+// Hide button once installed
+window.addEventListener('appinstalled', () => {
+  const btn = document.getElementById('pwa-install');
+  if(btn) btn.classList.remove('show');
+  _pwaPrompt = null;
+});
+
+// Register service worker
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+/* ──────────────────────────────────────────
+   INIT
+────────────────────────────────────────── */
+// Pre-fill default circle/rank rows on load
+(function initDefaults(){
+  for(let i=1;i<=3;i++) document.getElementById('re-rows')&&addReRow();
+  ['','',''].forEach((_,i)=>document.getElementById('ci-rows')&&addCiRow(`Segmento ${String.fromCharCode(65+i)}`, [40,35,25][i]));
+})();
+
+loadState();
+</script>
+</body>
+</html>
